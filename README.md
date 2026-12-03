@@ -26,6 +26,7 @@ A hotel reception voice AI demo built with Agora and Next.js. Explore a fictiona
 - **Simulated stay:** choose dates and review an example room subtotal, tax, and total before confirming.
 - **Plan changes:** revise the dates or room choice during the conversation and ask for an updated recap.
 - **Voice and transcript:** follow the reception conversation through audio and live text.
+- **Feedback:** after a call, tell us how it went and what you want to build. If the demo is not your use case, choose **Don't see your use case?** under the start button. For a self-hosted demo, configure delivery in `lib/submit-feedback.ts` to collect responses.
 
 ## Tech Stack
 
