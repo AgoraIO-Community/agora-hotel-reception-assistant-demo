@@ -1,3 +1,4 @@
+import { resolveToolBaseUrl } from '@/lib/tool-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   AgoraClient,
@@ -13,6 +14,7 @@ import { DEFAULT_AGENT_UID, TOKEN_LIFETIME_SECONDS } from '@/lib/agora';
 import { RUNTIME_PROFILE } from '@/lib/runtime-profile';
 import { getScenarioConfig, getScenarioPrompt } from '@/lib/agent-config';
 import { getScenarioTools } from '@/lib/agent-tools';
+import { getWorkspaceSession } from '@/lib/workspace-session';
 
 // agentUid identifies the AI in the RTC channel and shares its default with the client.
 const agentUid = String(DEFAULT_AGENT_UID);
@@ -47,7 +49,16 @@ export async function POST(request: NextRequest) {
     // AgoraClient authenticates API calls to the Agora Conversational AI service.
     // area: change to Area.EU or Area.AP for European or Asia-Pacific deployments.
     const scenario = getScenarioConfig();
-    const scenarioTools = getScenarioTools();
+    const workspaceSession = getWorkspaceSession(request);
+    const toolBaseUrl = resolveToolBaseUrl();
+    const scenarioTools = getScenarioTools({
+      baseUrl: toolBaseUrl,
+      channelName: channel_name,
+      requesterId: workspaceSession.participantId,
+      secret: process.env.SCENARIO_SESSION_SECRET || appCertificate,
+    });
+    const toolsEnabled = scenarioTools.length > 0;
+
     // The explicit builder avoids the SDK 2.14 / agora-token 2.0.7
     // positional-argument mismatch that otherwise creates a one-second token.
     const token = ConvoAITokenBuilder.buildToken(
@@ -65,7 +76,7 @@ export async function POST(request: NextRequest) {
     // Omit vendor API keys for supported models — AgentKit infers reseller presets on start (see Agora Console / billing).
     const agent = new Agent({
       client,
-      instructions: getScenarioPrompt(scenario.id),
+      instructions: getScenarioPrompt(scenario.id, { toolsEnabled }),
       greeting: scenario.greeting,
       failureMessage: 'Please wait a moment.',
       maxHistory: 50,
@@ -89,8 +100,30 @@ export async function POST(request: NextRequest) {
         },
       },
       // RTM is required for transcript events in the browser client.
-      // This first version never enables business tools.
-      advancedFeatures: { enable_rtm: true, enable_tools: false },
+      // Tools are enabled automatically when an HTTPS tool base URL is configured.
+      advancedFeatures: { enable_rtm: true, enable_tools: toolsEnabled },
+      fillerWords: toolsEnabled
+        ? {
+            enable: true,
+            trigger: {
+              mode: 'fixed_time',
+              fixed_time_config: {
+                response_wait_ms: 1500,
+              },
+            },
+            content: {
+              mode: 'static',
+              static_config: {
+                phrases: [
+                  'One moment while I check our rooms.',
+                  'Let me check those sandbox dates for you.',
+                  'Checking the reservation details now.',
+                ],
+                selection_rule: 'shuffle',
+              },
+            },
+          }
+        : undefined,
       // Required for browser RTM events:
       // - data_channel: 'rtm' enables RTM delivery path for state/metrics/errors
       // - enable_error_message emits AGENT_ERROR payloads
@@ -108,12 +141,6 @@ export async function POST(request: NextRequest) {
           model: RUNTIME_PROFILE.recognition.model,
           language: RUNTIME_PROFILE.recognition.language,
         }),
-        // BYOK: uncomment the following block and set NEXT_DEEPGRAM_API_KEY
-        // new DeepgramSTT({
-        //   apiKey: requireEnv('NEXT_DEEPGRAM_API_KEY'),
-        //   model: 'nova-3',
-        //   language: 'en',
-        // }),
       )
       .withLlm(
         new OpenAI({
@@ -121,38 +148,19 @@ export async function POST(request: NextRequest) {
           greetingMessage: scenario.greeting,
           failureMessage: 'Please wait a moment.',
           maxHistory: 15,
-          tools: scenarioTools.length > 0 ? scenarioTools : undefined,
+          tools: toolsEnabled ? scenarioTools : undefined,
           params: {
             max_tokens: 1024,
             temperature: 0.7,
             top_p: 0.95,
           },
         }),
-        // BYOK: uncomment the following block and set NEXT_LLM_API_KEY and NEXT_LLM_URL
-        // new OpenAI({
-        //   apiKey: requireEnv('NEXT_LLM_API_KEY'),
-        //   url: requireEnv('NEXT_LLM_URL'),
-        //   model: 'gpt-4o-mini',
-        //   greetingMessage: scenario.greeting,
-        //   failureMessage: 'Please wait a moment.',
-        //   maxHistory: 15,
-        //   maxTokens: 1024,
-        //   temperature: 0.7,
-        //   topP: 0.95,
-        // }),
       )
       .withTts(
         new MiniMaxTTS({
           model: RUNTIME_PROFILE.synthesis.model,
           voiceId: RUNTIME_PROFILE.synthesis.voice,
         }),
-        // BYOK — ElevenLabs (set NEXT_ELEVENLABS_API_KEY; optional NEXT_ELEVENLABS_VOICE_ID)
-        // new (await import('agora-agents')).ElevenLabsTTS({
-        //   key: requireEnv('NEXT_ELEVENLABS_API_KEY'),
-        //   modelId: 'eleven_flash_v2_5',
-        //   voiceId: process.env.NEXT_ELEVENLABS_VOICE_ID ?? 'pNInz6obpgDQGcFmaJgB',
-        //   sampleRate: 24000,
-        // }),
       );
 
     // remoteUids restricts the agent to only process audio from this user
@@ -168,11 +176,11 @@ export async function POST(request: NextRequest) {
 
     const agentId = await session.start();
 
-    return NextResponse.json({
+    return workspaceSession.respond(NextResponse.json({
       agent_id: agentId,
       create_ts: Math.floor(Date.now() / 1000),
       state: 'RUNNING',
-    } as AgentResponse);
+    } as AgentResponse));
   } catch (error) {
     console.error('Error starting conversation:', error);
     return NextResponse.json(

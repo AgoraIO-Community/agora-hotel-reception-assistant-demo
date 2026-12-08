@@ -947,3 +947,393 @@ button:disabled {
     gap: 4px;
   }
 }
+
+/* Hotel reception sandbox desk */
+.hotel-desk {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  gap: 20px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.hotel-desk-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+.hotel-desk-header h2 {
+  margin-top: 8px;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.hotel-desk-subtitle {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+.hotel-desk-meta {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.hotel-desk-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hotel-desk-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hotel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.hotel-badge-sandbox {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+}
+.hotel-badge-primary {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-color: transparent;
+}
+.hotel-badge-success {
+  background: var(--success-surface);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+}
+.hotel-badge-danger {
+  background: var(--destructive-surface);
+  color: var(--destructive);
+  border-color: color-mix(in srgb, var(--destructive) 30%, transparent);
+}
+.hotel-badge-muted {
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+.hotel-search-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--card);
+}
+.hotel-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.hotel-field > span {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.hotel-field input,
+.hotel-field select,
+.hotel-lookup-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 20px;
+}
+.hotel-search-action {
+  display: flex;
+  align-items: center;
+}
+.hotel-window-note {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.hotel-alert-warning {
+  border-color: color-mix(in srgb, #b45309 40%, var(--border));
+  background: color-mix(in srgb, #fef3c7 35%, var(--card));
+}
+.dark .hotel-alert-warning {
+  background: color-mix(in srgb, #78350f 30%, var(--card));
+}
+.hotel-alert-soldout {
+  background: var(--destructive-surface);
+  border-color: color-mix(in srgb, var(--destructive) 35%, var(--border));
+}
+.hotel-alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.hotel-soldout-body {
+  display: grid;
+  gap: 10px;
+}
+.hotel-alt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hotel-room-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.hotel-room-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--card);
+}
+.hotel-room-recommended {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.hotel-room-soldout {
+  opacity: 0.78;
+}
+.hotel-room-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hotel-room-top h3 {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.hotel-room-rate {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.hotel-room-rate strong {
+  font-size: 18px;
+  color: var(--foreground);
+}
+.hotel-room-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.hotel-room-specs {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.hotel-room-specs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.hotel-room-specs dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted-foreground);
+}
+.hotel-room-specs dd {
+  text-align: right;
+}
+.hotel-room-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hotel-stock-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.hotel-quote-card,
+.hotel-receipt-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--card);
+}
+.hotel-quote-card {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border));
+}
+.hotel-receipt-confirmed {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+}
+.hotel-receipt-cancelled {
+  opacity: 0.85;
+}
+.hotel-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.hotel-card-heading h3,
+.hotel-card-heading h4 {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.hotel-quote-summary {
+  font-size: 13px;
+  line-height: 20px;
+}
+.hotel-quote-breakdown {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.hotel-quote-breakdown > div,
+.hotel-breakfast-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.hotel-breakfast-toggle > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.hotel-quote-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.hotel-policy-box {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--background);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+}
+.hotel-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.hotel-guest-input {
+  flex: 1 1 240px;
+}
+.hotel-reservations-section {
+  display: grid;
+  gap: 14px;
+}
+.hotel-reservations-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+.hotel-reservations-header h3 {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 500;
+}
+.hotel-lookup-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hotel-lookup-form input {
+  width: 190px;
+}
+.hotel-receipt-list {
+  display: grid;
+  gap: 12px;
+}
+.hotel-receipt-total {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.hotel-receipt-actions,
+.hotel-cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hotel-cancel-review {
+  display: grid;
+  gap: 10px;
+}
+.hotel-empty-state {
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-surface);
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 960px) {
+  .hotel-room-grid {
+    grid-template-columns: 1fr;
+  }
+  .hotel-search-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hotel-search-action {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .hotel-search-bar {
+    grid-template-columns: 1fr;
+  }
+  .hotel-desk-meta {
+    justify-items: start;
+  }
+  .hotel-lookup-form {
+    width: 100%;
+  }
+  .hotel-lookup-form input {
+    flex: 1;
+  }
+}
