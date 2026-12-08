@@ -366,6 +366,15 @@ async function main() {
 
     // 6. Workspace POST parity check
     const { POST: postWorkspace } = await import('../app/api/workspace/route');
+    const localRequest = (origin: string) => new NextRequest('http://127.0.0.1:5202/api/workspace', {
+      method: 'POST',
+      headers: { host: '127.0.0.1:5202', origin, cookie: workspaceSessionCookie('guest-ui') },
+      body: JSON.stringify({ action: 'find_rooms', checkIn, checkOut, guests: 2 }),
+    });
+    assert.equal((await postWorkspace(localRequest('http://127.0.0.1:5202'))).status, 200);
+    assert.equal((await postWorkspace(localRequest('http://localhost:5202'))).status, 403);
+    assert.equal((await postWorkspace(localRequest('http://127.0.0.1:9999'))).status, 403);
+    assert.equal((await postWorkspace(localRequest('https://unrelated.example'))).status, 403);
     const wsQuoteRes = await postWorkspace(
       new NextRequest('http://localhost/api/workspace', {
         method: 'POST',

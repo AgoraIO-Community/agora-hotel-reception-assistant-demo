@@ -68,7 +68,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get('origin');
-  if (origin && origin !== request.nextUrl.origin) {
+  // Next normalizes loopback IPs to localhost; preserve the browser's exact Host and port.
+  const host = request.headers.get('host');
+  const port = request.nextUrl.port ? ':' + request.nextUrl.port : '';
+  const normalizedLoopback = request.nextUrl.hostname === 'localhost' &&
+    (host === '127.0.0.1' + port || host === '[::1]' + port);
+  const expectedOrigin = normalizedLoopback ? request.nextUrl.protocol + '//' + host : request.nextUrl.origin;
+  if (origin && origin !== expectedOrigin) {
     return NextResponse.json({ ok: false, error: 'Invalid workspace origin.' }, { status: 403 });
   }
   const participantId = readWorkspaceParticipant(request);
