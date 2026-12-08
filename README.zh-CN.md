@@ -6,9 +6,9 @@
 
 基于 Agora 和 Next.js 的酒店前台语音 AI 演示。了解一家虚构的波士顿酒店、比较房型，并体验模拟预订对话。
 
-**[在线体验 →](https://agora-hotel-reception-assistant-dem.vercel.app)**
+**[在线体验 →](https://agora-hotel-reception-assistant-dem.vercel.app/?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_live_demo_v1)**
 
-**[在 Agora Recipes 探索更多语音 AI 演示 →](https://recipes.agora.io/)**
+**[在 Agora Recipes 探索更多语音 AI 演示 →](https://recipes.agora.io/topics/popular-use-cases?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_topics_v1#recipes)**
 
 [![Agora](https://img.shields.io/badge/Voice_AI-Agora-099DFD)](https://www.agora.io/en/products/conversational-ai-engine/)
 [![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)](https://nextjs.org/docs)

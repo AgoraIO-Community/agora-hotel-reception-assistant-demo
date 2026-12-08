@@ -6,9 +6,9 @@
 
 Agora と Next.js で構築したホテル受付の音声 AI デモです。架空のボストンのホテルについて質問し、客室を比較し、予約の模擬会話を体験できます。
 
-**[デモを試す →](https://agora-hotel-reception-assistant-dem.vercel.app)**
+**[デモを試す →](https://agora-hotel-reception-assistant-dem.vercel.app/?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_live_demo_v1)**
 
-**[Agora Recipes で音声 AI デモをもっと探す →](https://recipes.agora.io/)**
+**[Agora Recipes で音声 AI デモをもっと探す →](https://recipes.agora.io/topics/popular-use-cases?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_topics_v1#recipes)**
 
 [![Agora](https://img.shields.io/badge/Voice_AI-Agora-099DFD)](https://www.agora.io/en/products/conversational-ai-engine/)
 [![Next.js](https://img.shields.io/badge/Next.js-black?logo=nextdotjs&logoColor=white)](https://nextjs.org/docs)
