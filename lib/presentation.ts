@@ -27,7 +27,7 @@ export const presentation: ScenarioPresentation = {
     "Next.js"
   ],
   "startLabel": "Talk to hotel reception",
-  "boundaryShort": "Simulation only. No real room is held, no payment is taken, and no booking is saved.",
+  "boundaryShort": "Sandbox simulation only. No real room is held and no real payment is taken.",
   "outcomes": [
     {
       "id": "helpful",

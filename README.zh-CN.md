@@ -180,3 +180,7 @@ Next.js 签发浏览器 token，并在启动 Agora Agent 时提供场景指令�
 - **[Recipes](https://recipes.agora.io/)：** 探索更多 Agora 演示与集成。
 - **[Docs](https://docs.agora.io/en/ai)：** 学习构建和扩展语音 Agent。
 - **[Console](https://console.agora.io/)：** 创建项目，管理凭据和用量。
+
+## 酒店工具流程
+
+此分支通过五个服务器工具实现查询房间、报价、预订、查询预订和取消。语音模型调用工具，服务器校验会话并更新 SQLite，工具结果返回模型；界面每三秒读取同一状态，不解析转录文本来执行预订。每次报价只包含一间房及模拟税费；早餐按原有成人/儿童政策在餐厅单独支付。新报价使旧报价失效。设置可访问同一应用的 HTTPS `SCENARIO_TOOL_BASE_URL` 才能启用语音操作；本地 HTTP 使用界面控件，语音仅回答酒店问题。SQLite 需要可写持久磁盘，Vercel 不提供此存储。工具协议、更换存储适配器的方法及验收步骤见 [TOOL-RECIPE.md](TOOL-RECIPE.md)。测试脚本不等于真实语音验证。

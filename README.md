@@ -4,6 +4,8 @@
 
 A hotel reception voice AI demo built with Agora and Next.js. Explore a fictional Boston hotel, compare rooms, and walk through a simulated booking conversation.
 
+Compare rooms at a fictional Boston hotel, review an itemized quote and save a Sandbox reservation. Use the same browser session to find or cancel the reservation by its reference.
+
 **[Try the live demo →](https://agora-hotel-reception-assistant-dem.vercel.app/?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_live_demo_v1)**
 
 **[Explore more voice AI demos on Agora Recipes →](https://recipes.agora.io/topics/popular-use-cases?utm_source=github&utm_medium=referral&utm_campaign=recipes_top10&utm_content=readme_topics_v1#recipes)**
@@ -16,6 +18,12 @@ A hotel reception voice AI demo built with Agora and Next.js. Explore a fictiona
 
 <!-- Recipes URL: add the published Agora Recipes page URL here. -->
 <!-- Video placement: add a linked cover image here once the actual demo video is ready. Show a guest comparing family room options, reviewing a two-night total, and explicitly confirming a simulated stay. Use a descriptive alt and public video URL. Verify playback or fallback links on GitHub and Recipes. -->
+
+## Sandbox workflow
+
+See [the tool recipe](TOOL-RECIPE.md) for the model → server tool → result → room-desk flow, each contract, replacement points and voice acceptance walkthrough. Five agent-callable tools search, quote, reserve, retrieve and cancel; their handlers share the same seeded SQLite store as the browser controls.
+
+Use Node.js 24 and pnpm 9.15.9. Set `SCENARIO_DB_PATH` to a writable persistent volume path when deploying durable Sandbox records. Set `SCENARIO_TOOL_BASE_URL` to a reachable HTTPS origin serving the same workspace state for hosted agent tools. Local HTTP still supports form actions. Docker users can mount a volume at `/app/.scenario-data`. Vercel’s ephemeral filesystem does not provide durable SQLite storage.
 
 <a id="what-you-can-do"></a>
 
@@ -94,6 +102,8 @@ Each session ends automatically after 10 minutes; choose Start again to continue
 
 ### Deploy to Vercel
 
+**Storage boundary:** this branch adds SQLite business state. The full booking recipe needs a writable persistent Node.js filesystem; Vercel does not provide that. Use a persistent Node/Docker deployment for these tool-backed reservations, or replace the store with a hosted adapter before choosing serverless deployment. The deployment button below is inherited from the voice template and does not provision durable business storage.
+
 [![Import into Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAgoraIO-Community%2Fagora-hotel-reception-assistant-demo&env=NEXT_PUBLIC_AGORA_APP_ID%2CNEXT_AGORA_APP_CERTIFICATE&envDescription=Agora%20App%20ID%20and%20App%20Certificate%20from%20Agora%20Console.%20Enable%20Conversational%20AI%20for%20the%20project.&envLink=https%3A%2F%2Fdocs.agora.io%2Fen%2Fintroduction%2Fconsole-setup&project-name=agora-hotel-reception-assistant-demo&repository-name=agora-hotel-reception-assistant-demo)
 
 1. Click the button to clone this repository into your Git account and import it into Vercel.
@@ -119,9 +129,12 @@ flowchart TB
   Server -->|RTC and RTM tokens| Browser
   Server -->|Start and stop| Agent
   Reference[Bundled scenario reference] -->|Prompt context| Server
+  Agent -->|Five signed HTTP tools| Server
+  Server <-->|Quotes and reservations| Store[Seeded SQLite hotel stub]
+  Browser <-->|Room desk actions and state polling| Server
 ```
 
-Next.js issues browser tokens and supplies the scenario instructions when starting the Agora Agent. Conversation behavior is prompt-driven; no live business system is connected. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
+Next.js issues the browser tokens and manages Agent startup. The workspace and signed voice tools use the same SQLite Sandbox state. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
 
 <a id="faq-and-limitations"></a>
 
@@ -133,7 +146,7 @@ No. The demo includes example hotel information for a simulated booking conversa
 
 ### How do I try a booking?
 
-Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. Ask it to read back the dates and total before you confirm. The confirmation is a simulation within the call, not a real reservation.
+Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. Ask it to read back the dates and total before you confirm. With a reachable HTTPS tool origin configured, the agent saves the reservation through a tool and the room desk shows the same receipt. On local HTTP, use the desk controls; the voice session explains hotel policies but cannot book. Each quote covers one room; breakfast is paid separately and excluded from the room total.
 
 ### Why won’t it accept my dates or room choice?
 
@@ -151,7 +164,7 @@ Yes. Open Inspector and select **Export session evidence** to download the curre
 
 ### How do I make this demo more realistic?
 
-Connect your own knowledge base and business services using [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm), [tool calling](https://docs.agora.io/en/ai/build/tools/custom-tools), or [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools). When adding tools, set `advancedFeatures.enable_tools` to `true` in [Agent setup](app/api/invite-agent/route.ts).
+Connect your own knowledge base and business services using [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm), [tool calling](https://docs.agora.io/en/ai/build/tools/custom-tools), or [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools). [Agent setup](app/api/invite-agent/route.ts) enables the scenario tool set when an HTTPS callback origin is available.
 
 ### How do I adapt this demo to my own use case?
 

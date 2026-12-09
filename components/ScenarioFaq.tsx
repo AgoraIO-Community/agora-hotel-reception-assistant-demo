@@ -27,15 +27,15 @@ const questions = [
   },
   {
     "question": "Can I check availability or book a room?",
-    "answer": "You can compare configured demo availability and confirm a simulated stay within the next 28 days, for 1–14 nights. The assistant reviews dates, party, room details and the USD total before asking for your agreement. No live search, real reservation, payment, email or saved booking is involved."
+    "answer": "You can compare sandbox room availability and confirm or cancel a simulated stay within the next 28 days, for 1–14 nights. The assistant and Sandbox Desk review dates, party, room details, itemized USD total, and cancellation terms before asking for explicit confirmation. No real hotel room, payment, or external email is involved."
   },
   {
     "question": "Can I choose a high floor or a smoking room?",
     "answer": "The family suite is on floor 8, away from the elevator; the king room is on floor 3 near the elevator; the twin room is on floor 5 away from it. All rooms are non-smoking. These are fictional category attributes; unlisted combinations and crib supply cannot be guaranteed."
   },
   {
-    "question": "Can I change what I said?",
-    "answer": "Yes. Tell the assistant which detail to correct, ask it to repeat or clarify an answer, or request a verbal recap. Details are used within the current conversation; this demo does not save business results or remember them across sessions."
+    "question": "Can I change or cancel a sandbox reservation?",
+    "answer": "Yes. You can update search dates before confirming (which clears any pending quote), look up your sandbox reservation ID (RES-...), or cancel after reviewing the sandbox cancellation policy to restore simulated room inventory."
   },
   {
     "question": "What if my microphone does not work?",

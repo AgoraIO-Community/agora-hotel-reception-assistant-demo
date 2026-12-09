@@ -21,6 +21,7 @@ export interface StopConversationRequest {
 }
 
 export interface AgentResponse {
+  hotel_tools_enabled?: boolean;
   agent_id: string;
   create_ts: number;
   state: string;

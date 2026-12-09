@@ -1,5 +1,7 @@
 'use client';
 
+import { ensureWorkspaceSession } from '@/lib/workspace-client';
+
 import { type ReactNode } from 'react';
 import { EMPTY_INSPECTION, type InspectionSnapshot } from '@/lib/inspection';
 import type { AgentSignalSnapshot } from '@/lib/agent-signal';
@@ -26,6 +28,7 @@ import type {
 } from '../types/conversation';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
+import { HotelWorkspace } from './HotelWorkspace';
 
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {
@@ -71,6 +74,7 @@ const SESSION_LIMIT_MS = 10 * 60 * 1000;
 
 export default function LandingPage() {
   const [showConversation, setShowConversation] = useState(false);
+  const [hotelToolsEnabled, setHotelToolsEnabled] = useState<boolean>();
   const ui = useScenarioUi();
   const [buildOpen, setBuildOpen] = useState(false);
   const buildTrigger = useRef<HTMLButtonElement>(null);
@@ -114,6 +118,7 @@ export default function LandingPage() {
     setAgentJoinError(false);
 
     try {
+      await ensureWorkspaceSession();
       // 1. Fetch RTC token + channel
       // console.log('Fetching Agora token...');
       const agoraResponse = await fetch('/api/generate-agora-token');
@@ -167,6 +172,7 @@ export default function LandingPage() {
       ]);
 
       // 3. All dependencies ready — store state and show conversation
+      setHotelToolsEnabled(agentData?.hotel_tools_enabled);
       setRtmClient(rtm);
       setAgoraData({ ...responseData, agentId: agentData?.agent_id, startedAt: Date.now() });
       setShowConversation(true);
@@ -279,8 +285,21 @@ export default function LandingPage() {
   }, [showConversation, agoraData, handleEndConversation]);
 
   return (
-    <ScenarioShell ui={ui} active={showConversation} loading={isLoading} error={error} disabled={false} onStart={handleStartConversation} endedByTimeout={endedByTimeout}
+    <ScenarioShell
+      ui={ui}
+      active={showConversation}
+      loading={isLoading}
+      error={error}
+      disabled={false}
+      onStart={handleStartConversation}
+      endedByTimeout={endedByTimeout}
       onBuild={openBuild} buildOpen={buildOpen} onBuildOpenChange={setBuildOpen} onCloseBuildAutoFocus={restoreBuildFocus}
+      business={
+        <HotelWorkspace
+          active={showConversation}
+          toolsEnabled={hotelToolsEnabled}
+        />
+      }
     >
       {agentJoinError && <p role="alert">The assistant could not connect. End this session and try again.</p>}
       {error && <p className="demo-workspace-fallback" role="alert">{error}</p>}
