@@ -70,10 +70,10 @@ export const SCENARIO_KNOWLEDGE = {
     "currency": "USD",
     "taxPercent": 10,
     "additionalFeesUsd": 0,
-    "calculation": "Nightly room rate x nights x rooms, plus 10% tax; round tax to cents. No payment is taken.",
-    "cancellation": "In this conversation, a simulated cancellation releases only the counts tracked in the conversation; no real refund or cancellation is performed."
+    "calculation": "Each quote covers one room: nightly room rate x nights, plus 10% tax rounded to cents. Breakfast is paid separately at the restaurant. No payment is taken.",
+    "cancellation": "A successful cancel_reservation tool result releases seeded room inventory once. No real refund or cancellation is performed."
   },
-  "demoInventory": "The initial count for each room type applies to every night in demoStayWindow. It is a fixed demo snapshot, not a lookup. Every occupied night must be inside the window; checkout may equal checkOutThrough. Decrement counts for overlapping nights only after explicit simulated confirmation within this conversation; no hold before confirmation. Do not double-count a repeated confirmation. Restore counts only after an explicitly confirmed simulated cancellation. If earlier selections are no longer in context, say availability is uncertain instead of inventing a ledger."
+  "demoInventory": "Initial counts seed the server-side Sandbox inventory for each night. They are not current availability. With tools enabled, use find_rooms, quote_room and reserve_room; do not maintain an inventory ledger in conversation history. A quote does not hold a room. Only a successful reserve_room result changes stock, and cancel_reservation restores it once. Without tools, discuss room attributes and direct the guest to the room desk; never claim to have searched or changed inventory."
 } as const;
 
 export function getScenarioKnowledge(now = new Date()) {

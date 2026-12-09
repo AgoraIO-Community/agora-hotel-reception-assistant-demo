@@ -115,7 +115,7 @@ export function getScenarioTools(options?: ScenarioToolOptions): LlmTool[] {
       sessionToken,
       name: 'quote_room',
       description:
-        'Create a persisted, versioned sandbox quote with itemized USD breakdown (nights x rate, optional breakfast, 10% tax), cancellation terms, and a 5-minute expiry timestamp.',
+        'Create a persisted, versioned sandbox quote for one room with an itemized USD breakdown (nights x rate and 10% tax; breakfast is paid separately at the restaurant), cancellation terms, and a 5-minute expiry timestamp.',
       properties: {
         roomTypeId: {
           type: 'string',
@@ -136,10 +136,7 @@ export function getScenarioTools(options?: ScenarioToolOptions): LlmTool[] {
           maximum: 4,
           description: 'Total guests staying in the room.',
         },
-        includeBreakfast: {
-          type: 'boolean',
-          description: 'Whether to include optional Riverside restaurant breakfast (USD 20 per guest per night).',
-        },
+
       },
       required: ['roomTypeId', 'checkIn', 'checkOut', 'guests'],
       bodyArgs: {
@@ -147,7 +144,6 @@ export function getScenarioTools(options?: ScenarioToolOptions): LlmTool[] {
         checkIn: '{{args.checkIn}}',
         checkOut: '{{args.checkOut}}',
         guests: '{{args.guests}}',
-        includeBreakfast: '{{args.includeBreakfast}}',
       },
     }),
     createPostTool({

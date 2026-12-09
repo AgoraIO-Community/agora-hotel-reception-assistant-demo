@@ -58,6 +58,8 @@ export async function POST(request: NextRequest) {
       secret: process.env.SCENARIO_SESSION_SECRET || appCertificate,
     });
     const toolsEnabled = scenarioTools.length > 0;
+    const greeting = toolsEnabled ? scenario.greeting
+      : 'Welcome to the fictional Agora Riverside Hotel. I can explain rooms and hotel policies. Use the room desk on screen to try a simulated booking. How can I help?';
 
     // The explicit builder avoids the SDK 2.14 / agora-token 2.0.7
     // positional-argument mismatch that otherwise creates a one-second token.
@@ -77,7 +79,7 @@ export async function POST(request: NextRequest) {
     const agent = new Agent({
       client,
       instructions: getScenarioPrompt(scenario.id, { toolsEnabled }),
-      greeting: scenario.greeting,
+      greeting,
       failureMessage: 'Please wait a moment.',
       maxHistory: 50,
       // VAD controls how the agent detects the start and end of a user's turn.
@@ -145,7 +147,7 @@ export async function POST(request: NextRequest) {
       .withLlm(
         new OpenAI({
           model: RUNTIME_PROFILE.reasoning.model,
-          greetingMessage: scenario.greeting,
+          greetingMessage: greeting,
           failureMessage: 'Please wait a moment.',
           maxHistory: 15,
           tools: toolsEnabled ? scenarioTools : undefined,
@@ -180,6 +182,7 @@ export async function POST(request: NextRequest) {
       agent_id: agentId,
       create_ts: Math.floor(Date.now() / 1000),
       state: 'RUNNING',
+      hotel_tools_enabled: toolsEnabled,
     } as AgentResponse));
   } catch (error) {
     console.error('Error starting conversation:', error);

@@ -65,8 +65,10 @@ function createClientToken(prefix: string): string {
 
 export function HotelWorkspace({
   active,
+  toolsEnabled,
 }: {
   active: boolean;
+  toolsEnabled?: boolean;
 }) {
 
   const [snapshot, setSnapshot] = useState<HotelWorkspaceSnapshot | null>(null);
@@ -89,6 +91,8 @@ export function HotelWorkspace({
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const queryInitializedRef = useRef(false);
+  const latestQuoteIdRef = useRef<string | null>(null);
+  const readSequenceRef = useRef(0);
   const activeConfirmTokenRef = useRef<{
     quoteId: string;
     confirmationId: string;
@@ -103,6 +107,7 @@ export function HotelWorkspace({
       overrideElevator?: ElevatorPreference;
       quiet?: boolean;
     }) => {
+      const readSequence = ++readSequenceRef.current;
       const nextCheckIn = opts?.overrideCheckIn ?? checkIn;
       const nextCheckOut = opts?.overrideCheckOut ?? checkOut;
       if (
@@ -137,14 +142,34 @@ export function HotelWorkspace({
           throw new Error(data.error || 'Could not load sandbox hotel desk.');
         }
 
+        if (readSequence !== readSequenceRef.current) return;
         setSnapshot(data);
-        if (!queryInitializedRef.current) {
+        const serverQuote = data.latestQuote;
+        const serverQuoteId = serverQuote?.quoteId ?? null;
+        if (serverQuoteId !== latestQuoteIdRef.current) {
+          latestQuoteIdRef.current = serverQuoteId;
+          setPendingQuote(serverQuote);
+          setStatusBanner(null);
+          setStaleQuoteNotice(false);
+          activeConfirmTokenRef.current = null;
+          if (serverQuote) {
+            setCheckIn(serverQuote.checkIn);
+            setCheckOut(serverQuote.checkOut);
+            setGuests(serverQuote.guests);
+          }
+        }
+        else {
+          // Refresh expiry/status for an already visible quote, but do not revive
+          // the same draft after the guest has edited the search fields.
+          setPendingQuote(current => current?.quoteId === serverQuoteId ? serverQuote : current);
+        }
+        if (!queryInitializedRef.current && !serverQuote) {
           setCheckIn(data.query.checkIn);
           setCheckOut(data.query.checkOut);
           setGuests(data.query.guests);
           setElevatorPreference(data.query.elevatorPreference);
-          queryInitializedRef.current = true;
         }
+        queryInitializedRef.current = true;
         if (data.availabilityError) {
           setErrorMessage(data.availabilityError);
         } else if (!opts?.quiet) {
@@ -202,7 +227,6 @@ export function HotelWorkspace({
 
   const handleRequestQuote = async (
     roomTypeId: string,
-    includeBreakfast = pendingQuote?.includeBreakfast ?? false,
   ) => {
     setBusyAction(`quote:${roomTypeId}`);
     setErrorMessage(null);
@@ -220,7 +244,6 @@ export function HotelWorkspace({
           checkIn,
           checkOut,
           guests,
-          includeBreakfast,
         }),
       });
       const data = await response.json();
@@ -245,6 +268,7 @@ export function HotelWorkspace({
       }
 
       if (data.quote) {
+        latestQuoteIdRef.current = data.quote.quoteId;
         setPendingQuote(data.quote);
       }
     } catch (error) {
@@ -469,6 +493,13 @@ export function HotelWorkspace({
         </div>
       </div>
 
+      {active && toolsEnabled !== undefined && (
+        <p className="hotel-policy-box" role="status">
+          {toolsEnabled
+            ? 'Voice booking is enabled for this call. Ask the receptionist to search, quote, book, look up or cancel a simulated reservation. Results appear here.'
+            : 'This call can answer hotel questions. Voice booking is not enabled in this setup; use the room desk below for simulated reservations.'}
+        </p>
+      )}
       <form
         className="hotel-search-bar"
         onSubmit={handleSearchSubmit}
@@ -691,7 +722,7 @@ export function HotelWorkspace({
                   size="sm"
                   variant={room.recommended && !room.soldOut ? 'default' : 'outline'}
                   disabled={disabled}
-                  onClick={() => handleRequestQuote(room.roomTypeId, false)}
+                  onClick={() => handleRequestQuote(room.roomTypeId)}
                 >
                   {busyAction === `quote:${room.roomTypeId}`
                     ? 'Quoting…'
@@ -747,23 +778,7 @@ export function HotelWorkspace({
               </span>
               <span>{formatUsd(pendingQuote.roomSubtotalUsd)}</span>
             </div>
-            <label className="hotel-breakfast-toggle">
-              <span>
-                <input
-                  type="checkbox"
-                  checked={pendingQuote.includeBreakfast}
-                  disabled={busyAction !== null}
-                  onChange={(event) =>
-                    void handleRequestQuote(
-                      pendingQuote.roomTypeId,
-                      event.target.checked,
-                    )
-                  }
-                />
-                Include optional Riverside breakfast ($20/guest/night)
-              </span>
-              <span>{formatUsd(pendingQuote.breakfastSubtotalUsd)}</span>
-            </label>
+            <p className="hotel-policy-box">{pendingQuote.breakfastPolicy}</p>
             <div>
               <span>Demo tax ({pendingQuote.taxPercent}%)</span>
               <span>{formatUsd(pendingQuote.taxUsd)}</span>
@@ -789,13 +804,15 @@ export function HotelWorkspace({
             </label>
             <Button
               type="button"
-              onClick={handleConfirmReservation}
+              onClick={pendingQuote.status === 'expired'
+                ? () => void handleRequestQuote(pendingQuote.roomTypeId)
+                : handleConfirmReservation}
               disabled={busyAction !== null}
             >
               <CheckCircle2 size={16} data-icon="inline-start" />
               {busyAction === 'reserve'
                 ? 'Confirming…'
-                : 'Confirm sandbox reservation'}
+                : pendingQuote.status === 'expired' ? 'Get fresh quote' : 'Confirm sandbox reservation'}
             </Button>
           </div>
           <p className="hotel-window-note">

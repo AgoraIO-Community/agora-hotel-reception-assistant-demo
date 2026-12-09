@@ -2,6 +2,8 @@
 
 ## Components
 
+See [TOOL-RECIPE.md](TOOL-RECIPE.md) for contracts, sequence and acceptance. Managed model calls execute through signed server HTTP handlers; the browser never interprets transcript text as a booking instruction. Business cards poll the shared store every three seconds during a call. RTM continues to carry transcripts/events.
+
 HotelWorkspace uses /api/workspace to access lib/hotel-store.ts. The existing Agora RTC/RTM path handles audio and transcripts. Signed /api/tools callbacks use the same store.
 
 ## Session time limit
@@ -15,6 +17,8 @@ The conversation header shows a small, muted countdown (10:00 left) immediately 
 The page requests an RTC/RTM token and starts the managed Agent using requester_id and channel_name. RTM is ready before the RTC conversation component mounts. End conversation stops the Agent, logs out RTM and unmounts hook-owned media. No customer, shopping, follow-up or event session participates in startup.
 
 ## State
+
+Each participant has at most one active quote. A new quote expires older active quotes, so stale quotes cannot be confirmed or reappear after reservation. The browser hydrates server-created quotes and receipts; it does not manufacture an acknowledgement. Room-only pricing preserves the upstream breakfast policy.
 
 The browser keeps the current-call transcript and Inspector state in memory. SQLite keeps seeded Sandbox business state on disk. A signed HttpOnly browser cookie scopes workspace reads and writes and supplies the same participant scope to signed voice tools. This is demo session isolation.
 

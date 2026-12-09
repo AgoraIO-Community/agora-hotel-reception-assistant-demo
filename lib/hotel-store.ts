@@ -186,13 +186,9 @@ function centsToUsd(cents: number): number {
 function computePricing(params: {
   nightlyRateUsd: number;
   nights: number;
-  guests: number;
-  includeBreakfast: boolean;
 }) {
   const roomSubtotalCents = params.nightlyRateUsd * 100 * params.nights;
-  const breakfastSubtotalCents = params.includeBreakfast
-    ? 20 * 100 * params.guests * params.nights
-    : 0;
+  const breakfastSubtotalCents = 0;
   const taxPercent = SCENARIO_KNOWLEDGE.demoPricing.taxPercent;
   const taxCents = Math.round(
     (roomSubtotalCents + breakfastSubtotalCents) * (taxPercent / 100),
@@ -209,7 +205,7 @@ function computePricing(params: {
 }
 
 function buildCancellationPolicy(): string {
-  return `Sandbox cancellation policy: Free simulated cancellation anytime prior to check-in (${SCENARIO_KNOWLEDGE.checkIn.replace('From ', '')}); cancelling releases the sandbox room count once. No real payment, refund, or booking occurs.`;
+  return `Sandbox cancellation policy: Free simulated cancellation; cancelling releases the sandbox room count once. No real payment, refund, or booking occurs.`;
 }
 
 function buildBreakfastPolicy(includeBreakfast: boolean): string {
@@ -452,8 +448,6 @@ function buildRoomOffers(
       const pricing = computePricing({
         nightlyRateUsd: room.nightlyRateUsd,
         nights,
-        guests,
-        includeBreakfast: false,
       });
 
       return {
@@ -513,7 +507,7 @@ function mapQuoteRow(
 ): SandboxQuote {
   const room = ROOM_BY_ID.get(row.room_type_id);
   const expired =
-    row.status === 'active' && Date.parse(row.expires_at) <= now.getTime();
+    row.status === 'active' && (Date.parse(row.expires_at) <= now.getTime() || row.include_breakfast === 1);
   return {
     quoteId: row.quote_id,
     version: row.version,
@@ -699,7 +693,11 @@ export function quoteRoom(params: {
     params.checkOut,
     now,
   );
-  const includeBreakfast = Boolean(params.includeBreakfast);
+  if (params.includeBreakfast) {
+    throw new HotelStoreError(400, 'breakfast_paid_separately',
+      'Breakfast is paid at the restaurant and is not included in room quotes. ' + SCENARIO_KNOWLEDGE.breakfast.price);
+  }
+  const includeBreakfast = false;
   const ttlMs =
     typeof params.ttlMs === 'number' && Number.isFinite(params.ttlMs)
       ? params.ttlMs
@@ -729,6 +727,11 @@ export function quoteRoom(params: {
       };
     }
 
+    // A corrected selection supersedes the guest's earlier quote. It must not
+    // remain bookable or reappear in the UI after the new quote is confirmed.
+    db.prepare("UPDATE quotes SET status = 'expired', updated_at = ? WHERE participant_id = ? AND status = 'active'")
+      .run(updatedAt, participantId);
+
     const versionRow = db
       .prepare(
         'SELECT COALESCE(MAX(version), 0) + 1 AS next_version FROM quotes WHERE participant_id = ?',
@@ -738,8 +741,6 @@ export function quoteRoom(params: {
     const pricing = computePricing({
       nightlyRateUsd: room.nightlyRateUsd,
       nights,
-      guests: params.guests,
-      includeBreakfast,
     });
     const quoteId = createSandboxId('QTE');
     const expiresAt = new Date(now.getTime() + ttlMs).toISOString();
@@ -925,7 +926,7 @@ export function reserveRoom(params: {
     }
 
     if (
-      quoteRow.status === 'expired' ||
+      quoteRow.status === 'expired' || quoteRow.include_breakfast === 1 ||
       Date.parse(quoteRow.expires_at) <= now.getTime()
     ) {
       db.prepare(
@@ -1279,7 +1280,7 @@ export function getWorkspaceSnapshot(params: {
     .prepare(
       `SELECT * FROM quotes
        WHERE participant_id = ? AND status = 'active'
-       ORDER BY created_at DESC LIMIT 1`,
+       ORDER BY version DESC LIMIT 1`,
     )
     .get(participantId) as QuoteRow | undefined;
   let latestQuote: SandboxQuote | null = null;

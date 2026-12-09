@@ -56,7 +56,9 @@ function parseRequiredInt(value: unknown, fieldName: string): number {
 function parseOptionalBoolean(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string' && !isTemplatePlaceholder(value)) {
-    return value.trim().toLowerCase() === 'true';
+    if (value.trim().toLowerCase() === 'true') return true;
+    if (value.trim().toLowerCase() === 'false') return false;
+    throw new HotelStoreError(400, 'invalid_request', 'includeBreakfast must be a boolean.');
   }
   return false;
 }
@@ -95,6 +97,7 @@ export async function POST(
     );
   }
 
+  const toolCallId = parseOptionalString(body.toolCallId);
   try {
     const participantId = claims.participantId;
 
@@ -106,7 +109,7 @@ export async function POST(
           guests: parseRequiredInt(body.guests, 'guests'),
           elevatorPreference: parseElevatorPreference(body.elevatorPreference),
         });
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, toolCallId });
       }
 
       case 'quote_room': {
@@ -118,7 +121,7 @@ export async function POST(
           guests: parseRequiredInt(body.guests, 'guests'),
           includeBreakfast: parseOptionalBoolean(body.includeBreakfast),
         });
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, toolCallId });
       }
 
       case 'reserve_room': {
@@ -135,7 +138,7 @@ export async function POST(
             'idempotencyKey',
           ),
         });
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, toolCallId });
       }
 
       case 'get_reservation': {
@@ -146,7 +149,7 @@ export async function POST(
             'reservationId',
           ),
         });
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, toolCallId });
       }
 
       case 'cancel_reservation': {
@@ -161,7 +164,7 @@ export async function POST(
             'confirmationId',
           ),
         });
-        return NextResponse.json(result);
+        return NextResponse.json({ ...result, toolCallId });
       }
 
       default:
@@ -173,7 +176,7 @@ export async function POST(
   } catch (error) {
     if (error instanceof HotelStoreError) {
       return NextResponse.json(
-        { ok: false, status: error.code, error: error.message },
+        { ok: false, status: error.code, error: error.message, toolCallId },
         { status: error.statusCode },
       );
     }

@@ -1,3 +1,5 @@
+import { getScenarioTools } from '../lib/agent-tools';
+import { getWorkspaceSnapshot } from '../lib/hotel-store';
 import { workspaceSessionCookie } from '../lib/workspace-session';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -14,7 +16,7 @@ import {
   quoteRoom,
   reserveRoom,
 } from '../lib/hotel-store';
-import { closeSandboxDb } from '../lib/sandbox-db';
+import { closeSandboxDb, getSandboxDb } from '../lib/sandbox-db';
 import { getDemoDates } from '../lib/prompt-context';
 import { SCENARIO_KNOWLEDGE } from '../lib/scenario-knowledge';
 import { signDemoSession } from '../lib/session-auth';
@@ -121,7 +123,7 @@ async function main() {
       checkIn,
       checkOut,
       guests: 2,
-      includeBreakfast: true,
+      includeBreakfast: false,
     });
     const quoteB = quoteRoom({
       participantId: 'guest-b',
@@ -135,11 +137,11 @@ async function main() {
     assert.equal(quoteB.ok, true);
     if (!quoteA.ok || !quoteB.ok) throw new Error('Expected both quotes');
 
-    // Verify breakfast + 10% tax math: 2 nights * $249 ($498) + 2 nights * 2 guests * $20 ($80) = $578; +10% ($57.80) = $635.80
+    // Room quotes preserve the upstream pay-at-restaurant breakfast policy.
     assert.equal(quoteA.quote.roomSubtotalUsd, 498);
-    assert.equal(quoteA.quote.breakfastSubtotalUsd, 80);
-    assert.equal(quoteA.quote.taxUsd, 57.8);
-    assert.equal(quoteA.quote.totalUsd, 635.8);
+    assert.equal(quoteA.quote.breakfastSubtotalUsd, 0);
+    assert.equal(quoteA.quote.taxUsd, 49.8);
+    assert.equal(quoteA.quote.totalUsd, 547.8);
 
     const tokenA = signDemoSession({
       channelName: 'race-channel',
@@ -363,6 +365,52 @@ async function main() {
       1,
       'Repeated cancellation must not double-restore inventory',
     );
+
+    // The model-facing registration and HTTP handlers execute one shared workflow.
+    const registered = getScenarioTools({ baseUrl: 'https://hotel.example', channelName: 'tool-contract', requesterId: 'tool-contract' });
+    assert.deepEqual(registered.map(tool => tool.function.name),
+      ['find_rooms', 'quote_room', 'reserve_room', 'get_reservation', 'cancel_reservation']);
+    assert.deepEqual(getScenarioTools({ baseUrl: 'http://localhost:3000', channelName: 'x', requesterId: 'x' }), []);
+    const execute = async (name: string, args: Record<string, unknown>) => {
+      const definition = registered.find(tool => tool.function.name === name)!;
+      const body = Object.fromEntries(Object.entries(definition.server!.body as Record<string, string>).map(([key, template]) => {
+        const field = template.match(/^\{\{args\.(.+)\}\}$/)?.[1];
+        return [key, field ? (args[field] ?? template) : 'call-' + name];
+      }));
+      return callToolRoute(name, definition.server!.headers!['X-Demo-Session'] as string, body);
+    };
+    const contractSearch = await execute('find_rooms', { checkIn, checkOut, guests: 2 });
+    assert.equal(contractSearch.json.toolCallId, 'call-find_rooms');
+    assert.equal(contractSearch.json.ok, true);
+    const contractQuote = await execute('quote_room', { roomTypeId: 'standard-king', checkIn, checkOut, guests: 2 });
+    assert.equal(contractQuote.json.ok, true);
+    const firstQuote = contractQuote.json.quote as { quoteId: string };
+    assert.equal(getWorkspaceSnapshot({ participantId: 'tool-contract' }).latestQuote?.quoteId, firstQuote.quoteId);
+    const revisedQuote = await execute('quote_room', { roomTypeId: 'standard-twin', checkIn, checkOut, guests: 2 });
+    const currentQuote = revisedQuote.json.quote as { quoteId: string };
+    const staleSubmission = await execute('reserve_room', { quoteId: firstQuote.quoteId, guestName: 'Demo guest', confirmationId: 'old', idempotencyKey: 'old' });
+    assert.equal(staleSubmission.json.status, 'quote_expired');
+    const contractReservation = await execute('reserve_room', { quoteId: currentQuote.quoteId, guestName: 'Demo guest', confirmationId: 'confirmed', idempotencyKey: 'confirmed' });
+    assert.equal(contractReservation.json.status, 'confirmed');
+    const contractReceipt = contractReservation.json.reservation as { reservationId: string };
+    const contractView = getWorkspaceSnapshot({ participantId: 'tool-contract' });
+    assert.equal(contractView.latestQuote, null, 'Do not resurrect a superseded quote after confirmation');
+    assert.equal(contractView.reservations[0].reservationId, contractReceipt.reservationId);
+    assert.equal((await execute('get_reservation', { reservationId: contractReceipt.reservationId })).json.status, 'confirmed');
+    assert.equal((await execute('cancel_reservation', { reservationId: contractReceipt.reservationId, confirmationId: 'cancel' })).json.status, 'cancelled');
+    assert.throws(() => quoteRoom({ participantId: 'breakfast', roomTypeId: 'family-suite', checkIn, checkOut, guests: 3, includeBreakfast: true }),
+      { code: 'breakfast_paid_separately' });
+
+    // A pending quote written by the older breakfast-inclusive implementation
+    // must be refreshed; do not charge a family using the retired flat rate.
+    const legacyQuote = quoteRoom({ participantId: 'legacy-policy', roomTypeId: 'standard-king', checkIn, checkOut, guests: 2 });
+    assert.equal(legacyQuote.ok, true);
+    if (!legacyQuote.ok) throw new Error('Expected legacy fixture quote');
+    getSandboxDb().prepare('UPDATE quotes SET include_breakfast = 1 WHERE quote_id = ?').run(legacyQuote.quote.quoteId);
+    const legacyBefore = findRooms({ checkIn, checkOut, guests: 2 }).rooms[0].remainingRooms;
+    assert.equal(getWorkspaceSnapshot({ participantId: 'legacy-policy' }).latestQuote?.status, 'expired');
+    assert.equal(reserveRoom({ participantId: 'legacy-policy', quoteId: legacyQuote.quote.quoteId, guestName: 'Demo', confirmationId: 'legacy', idempotencyKey: 'legacy' }).status, 'quote_expired');
+    assert.equal(findRooms({ checkIn, checkOut, guests: 2 }).rooms[0].remainingRooms, legacyBefore);
 
     // 6. Workspace POST parity check
     const { POST: postWorkspace } = await import('../app/api/workspace/route');

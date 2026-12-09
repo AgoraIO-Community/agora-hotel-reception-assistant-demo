@@ -6,6 +6,8 @@ Compare rooms at a fictional Boston hotel, review an itemized quote and save a S
 
 ## 2. Try the Demo
 
+Follow the [tool recipe and acceptance walkthrough](TOOL-RECIPE.md). Start with `find_rooms`, choose a room through `quote_room`, confirm using `reserve_room`, then retrieve and cancel through the corresponding tools. The UI displays the same server state. Without a reachable HTTPS tool origin, use the room-desk controls instead; voice does not claim to execute a booking.
+
 Run the app using [local setup](README.md#run-it). Choose `Talk to hotel reception`, allow microphone access and try:
 
 - What time is check-in and breakfast?
