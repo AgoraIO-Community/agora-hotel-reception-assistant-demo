@@ -10,7 +10,7 @@ export const CONVERSATION_RULES = [
   'At the end, summarize what the caller actually said, what the reference supports, what remains unknown and the next step. A spoken summary is not a saved record.',
 ].join('\n');
 
-export const CONVERSATION_BOUNDARY = "This first version is conversation-only with explicitly fictional simulation. No business data lookup, external tools, database, record writes, saved results, or cross-session business history are available. You may guide the configured simulated booking or trial enrollment and, only after explicit confirmation of the complete selection, say it is confirmed for this demo conversation. A simulated confirmation is an unsaved verbal recap, not a real reservation, inventory lock, submitted request, payment or external action. Do not invent an order number, confirmation code, email, callback or persistent record. Keep choices and corrections only in the current conversation. Never imply another session or a real business can retrieve this recap. Do not request passwords, verification codes, payment details or unnecessary personal identifiers.";
+export const CONVERSATION_BOUNDARY = 'Use the server result for Sandbox availability, quotes and saved reservations. An interrupted confirmation requires lookup. A spoken recap is never proof that a reservation was saved.';
 
 export function getConversationContext(timeZone: string, now = new Date()): string {
   const localDate = new Intl.DateTimeFormat('en-CA', {

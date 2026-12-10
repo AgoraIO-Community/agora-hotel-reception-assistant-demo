@@ -102,6 +102,8 @@ pnpm run dev
 
 ### Vercel へのデプロイ
 
+ローカルでは SQLite を使用します。Vercel で予約を保存するには TURSO_DATABASE_URL と TURSO_AUTH_TOKEN を設定してください。音声ツールは VERCEL_URL または Agora からアクセスできる HTTPS の HOTEL_TOOL_ORIGIN を使用します。データベース停止中もホテルの案内を利用できます。
+
 [![Vercel にデプロイ](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAgoraIO-Community%2Fagora-hotel-reception-assistant-demo&env=NEXT_PUBLIC_AGORA_APP_ID%2CNEXT_AGORA_APP_CERTIFICATE&envDescription=Agora%20App%20ID%20and%20App%20Certificate%20from%20Agora%20Console.%20Enable%20Conversational%20AI%20for%20the%20project.&envLink=https%3A%2F%2Fdocs.agora.io%2Fen%2Fintroduction%2Fconsole-setup&project-name=agora-hotel-reception-assistant-demo&repository-name=agora-hotel-reception-assistant-demo)
 
 1. ボタンからリポジトリを自分の Git アカウントにクローンし、Vercel に取り込みます。
@@ -145,7 +147,7 @@ Next.js がブラウザー用トークンを発行し、Agora Agent の起動時
 
 ### 予約はどのように試せますか？
 
-日程、人数、客室の希望を伝えます。例：「I need a room for two adults and a nine-year-old child for two nights starting tomorrow.」（訳：「明日から2泊、大人2名と9歳の子ども1名です。」）確定前に日付と合計の読み上げを依頼してください。通話内のシミュレーションであり、実際の予約は作成されません。
+日程、人数、客室の希望を伝えます。例：「I need a room for two adults and a nine-year-old child for two nights starting tomorrow.」（訳：「明日から2泊、大人2名と9歳の子ども1名です。」）確定前に日付と合計の読み上げを依頼してください。Sandbox の予約は保存され、同じブラウザーで再読み込み後に照会できます。応答を受け取れなかった場合は元の予約を照会します。
 
 ### 日程や客室を選べないのはなぜですか？
 
@@ -163,7 +165,7 @@ Next.js がブラウザー用トークンを発行し、Agora Agent の起動時
 
 ### 実際の業務に近づけるにはどうしますか？
 
-[RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm)、[ツール呼び出し](https://docs.agora.io/en/ai/build/tools/custom-tools)、[MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools) で独自のナレッジベースや業務サービスに接続します。 ツールを追加する際は [Agent 設定](app/api/invite-agent/route.ts)で `advancedFeatures.enable_tools` を `true` にします。
+[RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm)、[ツール呼び出し](https://docs.agora.io/en/ai/build/tools/custom-tools)、[MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools) で独自のナレッジベースや業務サービスに接続します。
 
 ### 自分の用途に合わせるにはどうしますか？
 

@@ -27,7 +27,7 @@ const questions = [
   },
   {
     "question": "Can I check availability or book a room?",
-    "answer": "You can compare configured demo availability and confirm a simulated stay within the next 28 days, for 1–14 nights. The assistant reviews dates, party, room details and the USD total before asking for your agreement. No live search, real reservation, payment, email or saved booking is involved."
+    "answer": "You can compare configured demo availability and confirm a simulated stay within the next 28 days, for 1–14 nights. The assistant reviews dates, party, room details and the USD total before asking for your agreement. A successful confirmation saves a Sandbox receipt you can retrieve in this browser. No real room or payment is involved."
   },
   {
     "question": "Can I choose a high floor or a smoking room?",
@@ -35,7 +35,7 @@ const questions = [
   },
   {
     "question": "Can I change what I said?",
-    "answer": "Yes. Tell the assistant which detail to correct, ask it to repeat or clarify an answer, or request a verbal recap. Details are used within the current conversation; this demo does not save business results or remember them across sessions."
+    "answer": "Yes. Tell the assistant which detail to correct, ask it to repeat or clarify an answer, or request a verbal recap. Changing a stay requires a fresh quote and confirmation. Retrieve saved Sandbox receipts in this browser. If storage is unavailable, hotel questions and reference rates remain available."
   },
   {
     "question": "What if my microphone does not work?",

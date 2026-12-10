@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { cookieName, ticket } from '../lib/hotel/access';
 import { Agent } from 'agora-agents';
 import { NextRequest } from 'next/server';
 import { getScenarioTools } from '../lib/agent-tools';
@@ -10,15 +10,12 @@ async function main() {
   const config = getScenarioConfig();
   assert.equal(getScenarioPresentation().id, config.id);
   assert.deepEqual(getScenarioTools(), []);
-  assert.match(getScenarioPrompt(), /conversation-only|No external tools/);
-  const landing = fs.readFileSync('components/LandingPage.tsx', 'utf8');
-  assert.doesNotMatch(landing, /api\/scenarios|shopping_session_id|event_session_id|followUpApi|useShopping|useFollowUps/);
-
+  assert.match(getScenarioPrompt(), /Hotel tools are unavailable in this call/);
   process.env.NEXT_PUBLIC_AGORA_APP_ID = '0123456789abcdef0123456789abcdef';
   process.env.NEXT_AGORA_APP_CERTIFICATE = 'fedcba9876543210fedcba9876543210';
   const { POST } = await import('../app/api/invite-agent/route');
   const originalCreate = Agent.prototype.createSession;
-  const originalOrigin = process.env.TOP_TEN_SCENARIO_TOOL_BASE_URL;
+  const originalOrigin = process.env.HOTEL_TOOL_ORIGIN;
   let captured: Agent | null = null;
   let sessionOptions: unknown;
   let starts = 0;
@@ -29,10 +26,11 @@ async function main() {
   }) as unknown as typeof Agent.prototype.createSession;
   try {
     for (const origin of [undefined, 'https://legacy-tools.example.test']) {
-      if (origin) process.env.TOP_TEN_SCENARIO_TOOL_BASE_URL = origin;
-      else delete process.env.TOP_TEN_SCENARIO_TOOL_BASE_URL;
+      if (origin) process.env.HOTEL_TOOL_ORIGIN = origin;
+      else delete process.env.HOTEL_TOOL_ORIGIN;
+      const browserCookie = ticket('guest');
       const response = await POST(new NextRequest('http://localhost/api/invite-agent', {
-        method: 'POST',
+        method: 'POST', headers: {cookie: cookieName+'='+browserCookie},
         body: JSON.stringify({ requester_id: 'voice-user', channel_name: 'voice-only-channel' }),
       }));
       const result = await response.json();
@@ -40,17 +38,17 @@ async function main() {
       assert.equal(result.agent_id, 'conversation-only-agent');
       const actual = captured as unknown as Agent;
       assert.equal(actual.advancedFeatures?.enable_rtm, true);
-      assert.equal(actual.advancedFeatures?.enable_tools, false);
-      assert.deepEqual(actual.llm?.tools ?? [], []);
+      assert.equal(actual.advancedFeatures?.enable_tools, Boolean(origin));
+      assert.deepEqual((actual.llm?.tools ?? []).map(t => t.function.name), origin ? ['find_rooms','quote_room','reserve_room','get_reservation'] : []);
       assert.deepEqual((sessionOptions as { remoteUids: string[] }).remoteUids, ['voice-user']);
-      assert.equal(actual.instructions, getScenarioPrompt(config.id));
+      assert.equal(actual.instructions, getScenarioPrompt(config.id, Boolean(origin)));
     }
     assert.equal(starts, 2);
   } finally {
     Agent.prototype.createSession = originalCreate;
-    if (originalOrigin === undefined) delete process.env.TOP_TEN_SCENARIO_TOOL_BASE_URL;
-    else process.env.TOP_TEN_SCENARIO_TOOL_BASE_URL = originalOrigin;
+    if (originalOrigin === undefined) delete process.env.HOTEL_TOOL_ORIGIN;
+    else process.env.HOTEL_TOOL_ORIGIN = originalOrigin;
   }
-  console.log('Conversation-only startup, disabled tools and business-free page passed: ' + config.id);
+  console.log('Voice startup with and without authenticated HTTPS hotel tools passed: ' + config.id);
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

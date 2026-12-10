@@ -62,6 +62,7 @@ export function ScenarioInspector({
     try {
       const data = {
         schemaVersion: 1,
+        environment: 'Sandbox',
         scenario: scenario.id,
         exportedAt: new Date().toISOString(),
         outcome: outcome || null,

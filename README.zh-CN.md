@@ -102,6 +102,8 @@ pnpm run dev
 
 ### 部署到 Vercel
 
+本地使用 SQLite。Vercel 上的预订需要设置 TURSO_DATABASE_URL 和 TURSO_AUTH_TOKEN。语音工具默认使用 VERCEL_URL，也可设置 Agora 可访问的 HTTPS 地址 HOTEL_TOOL_ORIGIN。数据库暂时不可用时仍可咨询房型和酒店政策。
+
 [![部署到 Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAgoraIO-Community%2Fagora-hotel-reception-assistant-demo&env=NEXT_PUBLIC_AGORA_APP_ID%2CNEXT_AGORA_APP_CERTIFICATE&envDescription=Agora%20App%20ID%20and%20App%20Certificate%20from%20Agora%20Console.%20Enable%20Conversational%20AI%20for%20the%20project.&envLink=https%3A%2F%2Fdocs.agora.io%2Fen%2Fintroduction%2Fconsole-setup&project-name=agora-hotel-reception-assistant-demo&repository-name=agora-hotel-reception-assistant-demo)
 
 1. 点击按钮，将本仓库克隆到你的 Git 账户并导入 Vercel。
@@ -145,7 +147,7 @@ Next.js 签发浏览器 token，并在启动 Agora Agent 时提供场景指令�
 
 ### 如何体验预订？
 
-说明日期、人数和房型偏好。例如可以说：“I need a room for two adults and a nine-year-old child for two nights starting tomorrow.”（意为“明天起住两晚，两名成人和一名九岁儿童。”）确认前请助手复述日期和总额。这只是通话内的模拟，不会产生真实预订。
+说明日期、人数和房型偏好。例如可以说：“I need a room for two adults and a nine-year-old child for two nights starting tomorrow.”（意为“明天起住两晚，两名成人和一名九岁儿童。”）确认前请助手复述日期和总额。Sandbox 预订会保存，刷新后可在原浏览器查回。确认回执丢失时先核实原订单。
 
 ### 为什么日期或房型无法被接受？
 
@@ -163,7 +165,7 @@ Next.js 签发浏览器 token，并在启动 Agora Agent 时提供场景指令�
 
 ### 如何让演示更贴近真实业务？
 
-通过 [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm)、[工具调用](https://docs.agora.io/en/ai/build/tools/custom-tools)或 [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools) 连接自己的知识库和业务服务。 添加工具时，在 [Agent 配置](app/api/invite-agent/route.ts)中将 `advancedFeatures.enable_tools` 设为 `true`。
+通过 [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm)、[工具调用](https://docs.agora.io/en/ai/build/tools/custom-tools)或 [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools) 连接自己的知识库和业务服务。
 
 ### 如何适配自己的场景？
 

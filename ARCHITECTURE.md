@@ -2,7 +2,7 @@
 
 ## Components
 
-The browser uses Agora RTC for audio and RTM for transcript and Agent events. Next.js only signs credentials and starts/stops the managed Agent. No business session, data API, local file store or persistent application database is required. Native Node.js, Docker and a Next.js-compatible serverless deployment use the same conversation flow. Actual hosted voice acceptance remains a separate check.
+The browser and authenticated voice tools share the Next.js hotel endpoint. A signed guest cookie scopes each reservation. Agent invitations can issue a short-lived tool credential without contacting the database.
 
 ## Session time limit
 
@@ -16,50 +16,26 @@ The page requests an RTC/RTM token and starts the managed Agent using requester_
 
 ## State
 
-Scenario instructions and static public reference material are bundled with the app. Current-call transcript, activity and Inspector state live in browser memory. There is no business Map, writable result file, business API or application database.
+Current-call transcripts and Inspector state live in browser memory. The server persists the latest search and quote for each guest, nightly inventory, and saved receipts. The browser retains the confirmation ID across a lost response and checks the original outcome before a retry. Receipts require both the guest credential and the reference.
 
 ## Ownership and invariants
 
-LandingPage owns bootstrap and RTM. ConversationComponent owns RTC/toolkit subscriptions and uses the StrictMode guard. Preserve local-user UID normalization and interrupted turns. Token, invite and stop routes own privileged operations. lib/agent-tools.ts always returns an empty list.
+LandingPage owns bootstrap and RTM. ConversationComponent owns RTC/toolkit subscriptions and uses the StrictMode guard. Preserve local-user UID normalization and interrupted turns. Token, invite and stop routes own privileged operations. lib/agent-tools.ts registers scoped HTTPS tools when an origin and guest are available.
 
 ## Deployment
 
-The browser uses Agora RTC for audio and RTM for transcript and Agent events. Next.js only signs credentials and starts/stops the managed Agent. No business session, data API, local file store or persistent application database is required. Native Node.js, Docker and a Next.js-compatible serverless deployment use the same conversation flow. Actual hosted voice acceptance remains a separate check.
-
-Supply NEXT_PUBLIC_AGORA_APP_ID at build and runtime and keep NEXT_AGORA_APP_CERTIFICATE server-only. No persistent volume is required. Synthetic verification does not prove real speech or hosted reachability.
+Use SQLite locally. Vercel requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for shared reservations. Set HOTEL_TOOL_ORIGIN to a public HTTPS origin reachable by Agora, or use the default VERCEL_URL. Keep credentials on the server. A storage outage pauses booking and lookup while hotel policy questions remain available.
 
 ## Usage FAQ ownership
 
 `components/ScenarioFaq.tsx` owns static usage answers; `styles/faq.css` owns disclosure styling, scrolling and transitions. Its header trigger and content share a Radix Dialog root in `LandingPage`. Dialog handles focus trapping, Escape/backdrop dismissal and returning focus to the trigger. FAQ has no session or business API calls.
 
 
-## Phase-one conversation update — 2026-11-08
-
-Compare rooms, dates and demo prices at a fictional Boston hotel, then confirm a simulated stay. This first version is conversation-only with explicitly fictional simulation. No business data lookup, external tools, database, record writes, saved results, or cross-session business history are available. You may guide the configured simulated booking or trial enrollment and, only after explicit confirmation of the complete selection, say it is confirmed for this demo conversation. A simulated confirmation is an unsaved verbal recap, not a real reservation, inventory lock, submitted request, payment or external action. Do not invent an order number, confirmation code, email, callback or persistent record. Keep choices and corrections only in the current conversation. Never imply another session or a real business can retrieve this recap. Do not request passwords, verification codes, payment details or unnecessary personal identifiers.
-
-See [current capabilities](README.md#what-you-can-do), the [conversation contract](ARCHITECTURE.md#conversation-behavior) and [verification guidance](AGENTS.md#verification-and-maintenance). Tools remain disabled, and no persistent business operations are provided.
-
 ## Conversation behavior
 
-### Conversation flow
+Check every occupied night at the fictional Boston hotel, review an itemized ten-minute quote, and explicitly confirm a Sandbox reservation. Retain the receipt for lookup in the same browser.
 
-Help guests choose and simulate booking a stay at the fictional Agora Riverside Hotel. Answer the specific question first, including the configured address, rates, remaining demo rooms, smoking policy, floor or elevator position.
-
-Explain room capacity and bedding honestly. A family suite is the configured option for two adults and a child in one room. High-floor and away-from-elevator attributes are part of that category, while an unlisted combination remains a request. All rooms are non-smoking; do not promise a smoking room, rollaway bed, accessible feature or crib supply. Use the child's age for the crib and breakfast rules without repeating known intake.
-
-Use only the configured fictional options, prices and initial counts within demoStayWindow. Say once before offering availability or booking that this is a simulation with no real reservation or payment. Continue the useful flow instead of refusing because no booking system is connected. Never describe a configured snapshot as a live search.
-
-Collect check-in and check-out dates, adults, child ages when relevant, room count and necessary preferences one question at a time. Use the supplied local date context; confirm ambiguous relative dates once, preserve corrections, require checkout after check-in, and enforce the one-to-fourteen-night limit and bounded demoStayWindow. Count every adult, child and infant toward capacity, require at least one adult per room, and check each room's sleeping arrangement. If multiple rooms need different parties, clarify who stays in each; do not rely only on aggregate capacity.
-
-Check all occupied nights against configured initial counts and any explicitly confirmed overlapping simulations still in this conversation. Do not invent inventory outside the window or for an unsupported option. If sold out or unsuitable, offer at most two configured alternatives or ask for another date; do not confirm the unavailable selection.
-
-Calculate the exact USD room subtotal from nightly rate, number of nights and rooms, then 10% tax rounded to cents and the total. No other fees apply and breakfast is excluded. Before confirmation, read back the hotel, fictional location, check-in/check-out, local check-in/out times, party, room count, room type, guaranteed attributes versus requests, subtotal, tax and total. Keep this recap concise but complete, then ask one explicit confirmation question. Do not treat an exploratory choice, silence or an earlier yes to different dates as final consent.
-
-Only after explicit agreement to the complete current recap say: Your simulated booking is confirmed for this demo conversation. Give a concise final recap and explain that no real room is held and no payment or email is involved. Do not generate a booking code or claim a saved order. Reuse this confirmation on repeated requests; do not create duplicate simulated bookings. Corrections before confirmation replace the draft. For changes or cancellation after confirmation, recap the proposed change and obtain consent before adjusting only the conversational simulation; never claim an external change or refund. If prior details are missing from context, ask the caller to restate them rather than pretending to retrieve an order.
-
-### Capability boundary
-
-All hotel addresses, attributes, prices and availability are fictional demonstration data. No live reception system, payment or durable reservation is connected. A simulated booking is allowed only under the workflow above and must remain clearly distinguished from an actual hotel reservation. Do not request real names, email addresses, phone numbers, identity documents or payment details. Do not guarantee unconfigured facilities or special requests, claim staff contact, or create a persistent confirmation number.
+Searches use Boston-local nights from arrival up to checkout. Each room requires an adult and enough beds for its party. A quote holds no inventory. Confirmation conditionally inserts one receipt for that quote, and a SQLite trigger deducts its nights inside the same transaction. A repeated confirmation returns the original receipt. On an unknown commit result, look up the same confirmation before retrying. An unavailable lookup never establishes that a reservation is missing.
 
 ### Source ownership
 

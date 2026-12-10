@@ -1,0 +1,125 @@
+.hotel-booking {
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 1rem;
+  color: var(--foreground);
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.hotel-booking header,
+.hotel-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.hotel-booking header {
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+.hotel-booking h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+}
+.hotel-booking h3,
+.hotel-booking legend {
+  font-weight: 600;
+}
+.hotel-booking header span {
+  color: var(--muted-foreground);
+  font-size: 0.82rem;
+}
+.hotel-booking p,
+.hotel-booking dl {
+  font-size: 0.9rem;
+  margin: 0.55rem 0;
+  line-height: 1.55;
+}
+.hotel-fields,
+.hotel-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+.hotel-booking label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.hotel-fields > label {
+  grid-template-rows: 1fr auto;
+}
+.hotel-booking input,
+.hotel-booking select {
+  min-width: 0;
+  width: 100%;
+  height: 2.6rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border, #aaa);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: inherit;
+}
+.hotel-booking fieldset,
+.hotel-actions {
+  margin: 0.85rem 0;
+}
+.hotel-booking legend {
+  font-size: 0.875rem;
+  margin-bottom: 0.35rem;
+}
+.hotel-offers article,
+.hotel-quote {
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  padding: 0.85rem;
+}
+.hotel-offers article button {
+  display: block;
+  margin-top: 0.5rem;
+}
+.hotel-quote dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem;
+}
+.hotel-quote dd {
+  text-align: right;
+}
+.hotel-status {
+  border-left: 3px solid var(--primary);
+  padding-left: 0.6rem;
+}
+.hotel-lookup {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 0.65rem;
+}
+.hotel-lookup summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.hotel-lookup form {
+  display: flex;
+  align-items: end;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
+}
+.hotel-lookup label {
+  flex: 1;
+}
+@media (max-width: 540px) {
+  .hotel-offers {
+    grid-template-columns: 1fr;
+  }
+}
+
+.demo-workspace-session .demo-main-content:has(> .hotel-booking) {
+  display: flex;
+  flex-direction: column;
+}
+.demo-workspace-session .hotel-booking {
+  order: -1;
+}

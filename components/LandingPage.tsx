@@ -1,5 +1,6 @@
 'use client';
 
+import { ensureHotelGuest } from '@/lib/hotel/browser';
 import { type ReactNode } from 'react';
 import { EMPTY_INSPECTION, type InspectionSnapshot } from '@/lib/inspection';
 import type { AgentSignalSnapshot } from '@/lib/agent-signal';
@@ -26,6 +27,9 @@ import type {
 } from '../types/conversation';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
+
+// Compute Boston-local booking dates when the guest opens the page.
+const HotelBooking = dynamic(() => import('./HotelBooking').then(module => module.HotelBooking), { ssr: false });
 
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {
@@ -131,14 +135,14 @@ export default function LandingPage() {
       //    can subscribe immediately. Agent invite is non-fatal.
       const [agentData, rtm] = await Promise.all([
         // 2a. Start the AI agent
-        fetch('/api/invite-agent', {
+        ensureHotelGuest().catch(() => undefined).then(() => fetch('/api/invite-agent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             requester_id: responseData.uid,
             channel_name: responseData.channel,
           } as ClientStartRequest),
-        })
+        }))
           .then(async (res) => {
             if (!res.ok) {
               setAgentJoinError(true);
@@ -279,7 +283,7 @@ export default function LandingPage() {
   }, [showConversation, agoraData, handleEndConversation]);
 
   return (
-    <ScenarioShell ui={ui} active={showConversation} loading={isLoading} error={error} disabled={false} onStart={handleStartConversation} endedByTimeout={endedByTimeout}
+    <ScenarioShell ui={ui} active={showConversation} loading={isLoading} error={error} disabled={false} onStart={handleStartConversation} endedByTimeout={endedByTimeout} business={<HotelBooking voiceActive={showConversation} />}
       onBuild={openBuild} buildOpen={buildOpen} onBuildOpenChange={setBuildOpen} onCloseBuildAutoFocus={restoreBuildFocus}
     >
       {agentJoinError && <p role="alert">The assistant could not connect. End this session and try again.</p>}
@@ -373,8 +377,8 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
         ) : (
           <QuickstartPreCallCard scenario={scenario} isLoading={loading} disabled={disabled} error={error} onStart={onStart} onBuild={onBuild} onRequestUseCase={() => setFeedbackPlacement('pre_call')} />
         )}
+        {business}
       </ConversationWorkspace>
-      {business ? <section className="demo-business" aria-label={`${scenario.name} details`}>{business}</section> : null}
       <ScenarioInspector scenario={scenario} snapshot={inspection} outcome={ui.outcome} onOutcomeChange={ui.setOutcome} open={inspectorOpen} onOpenChange={setInspectorOpen} />
       <DeveloperGuide scenario={scenario} open={buildOpen} onOpenChange={onBuildOpenChange} onCloseAutoFocus={onCloseBuildAutoFocus} />
     </div>

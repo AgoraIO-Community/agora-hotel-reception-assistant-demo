@@ -5,4 +5,5 @@ README.md
 .DS_Store
 node_modules
 .agora-demo-install-time
-*.log 
+*.log
+.scenario-data/

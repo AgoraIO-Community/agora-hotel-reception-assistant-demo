@@ -4,8 +4,8 @@ export type { ScenarioPresentation } from '@/types/presentation';
 export const presentation: ScenarioPresentation = {
   "id": "02-hotel-reception",
   "name": "Hotel Reception Assistant",
-  "purpose": "Room details and simulated booking",
-  "summary": "Compare rooms, dates and demo prices at a fictional Boston hotel, then confirm a simulated stay.",
+  "purpose": "Room details and Sandbox reservations",
+  "summary": "Compare rooms, dates and demo prices at a fictional Boston hotel, and book a Sandbox stay.",
   "featuresHeading": "In this conversation",
   "features": [
     {
@@ -18,7 +18,7 @@ export const presentation: ScenarioPresentation = {
     },
     {
       "icon": "calendarCheck",
-      "title": "Simulated booking confirmation"
+      "title": "Sandbox reservation receipt"
     }
   ],
   "builtWith": [
@@ -27,7 +27,7 @@ export const presentation: ScenarioPresentation = {
     "Next.js"
   ],
   "startLabel": "Talk to hotel reception",
-  "boundaryShort": "Simulation only. No real room is held, no payment is taken, and no booking is saved.",
+  "boundaryShort": "Sandbox reservations only. No real room or payment.",
   "outcomes": [
     {
       "id": "helpful",

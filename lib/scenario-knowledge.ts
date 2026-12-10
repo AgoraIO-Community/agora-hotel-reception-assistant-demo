@@ -71,9 +71,9 @@ export const SCENARIO_KNOWLEDGE = {
     "taxPercent": 10,
     "additionalFeesUsd": 0,
     "calculation": "Nightly room rate x nights x rooms, plus 10% tax; round tax to cents. No payment is taken.",
-    "cancellation": "In this conversation, a simulated cancellation releases only the counts tracked in the conversation; no real refund or cancellation is performed."
+    "cancellation": "Sandbox only. No payment is taken. This demo does not support cancellation."
   },
-  "demoInventory": "The initial count for each room type applies to every night in demoStayWindow. It is a fixed demo snapshot, not a lookup. Every occupied night must be inside the window; checkout may equal checkOutThrough. Decrement counts for overlapping nights only after explicit simulated confirmation within this conversation; no hold before confirmation. Do not double-count a repeated confirmation. Restore counts only after an explicitly confirmed simulated cancellation. If earlier selections are no longer in context, say availability is uncertain instead of inventing a ledger."
+  "demoInventory": "Initial counts seed each occupied date once. Use the booking service for availability. Quoting does not hold a room."
 } as const;
 
 export function getScenarioKnowledge(now = new Date()) {

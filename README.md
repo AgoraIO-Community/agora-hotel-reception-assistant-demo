@@ -94,6 +94,8 @@ Each session ends automatically after 10 minutes; choose Start again to continue
 
 ### Deploy to Vercel
 
+Use SQLite locally. Vercel requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for shared reservations. Set HOTEL_TOOL_ORIGIN to a public HTTPS origin reachable by Agora, or use the default VERCEL_URL. Keep credentials on the server. A storage outage pauses booking and lookup while hotel policy questions remain available. Local SQLite defaults to .scenario-data/hotel.sqlite. In Docker mount /app/.scenario-data on a writable volume.
+
 [![Import into Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FAgoraIO-Community%2Fagora-hotel-reception-assistant-demo&env=NEXT_PUBLIC_AGORA_APP_ID%2CNEXT_AGORA_APP_CERTIFICATE&envDescription=Agora%20App%20ID%20and%20App%20Certificate%20from%20Agora%20Console.%20Enable%20Conversational%20AI%20for%20the%20project.&envLink=https%3A%2F%2Fdocs.agora.io%2Fen%2Fintroduction%2Fconsole-setup&project-name=agora-hotel-reception-assistant-demo&repository-name=agora-hotel-reception-assistant-demo)
 
 1. Click the button to clone this repository into your Git account and import it into Vercel.
@@ -133,7 +135,7 @@ No. The demo includes example hotel information for a simulated booking conversa
 
 ### How do I try a booking?
 
-Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. Ask it to read back the dates and total before you confirm. The confirmation is a simulation within the call, not a real reservation.
+Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. Ask it to read back the dates and total before you confirm. The Sandbox receipt can be retrieved after reload in the same browser. A lost confirmation response can be checked before retrying.
 
 ### Why won’t it accept my dates or room choice?
 
@@ -151,7 +153,7 @@ Yes. Open Inspector and select **Export session evidence** to download the curre
 
 ### How do I make this demo more realistic?
 
-Connect your own knowledge base and business services using [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm), [tool calling](https://docs.agora.io/en/ai/build/tools/custom-tools), or [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools). When adding tools, set `advancedFeatures.enable_tools` to `true` in [Agent setup](app/api/invite-agent/route.ts).
+Connect your own knowledge base and business services using [RAG](https://docs.agora.io/en/ai/build/custom-model-integration/custom-llm), [tool calling](https://docs.agora.io/en/ai/build/tools/custom-tools), or [MCP](https://docs.agora.io/en/ai/build/tools/mcp-tools).
 
 ### How do I adapt this demo to my own use case?
 
