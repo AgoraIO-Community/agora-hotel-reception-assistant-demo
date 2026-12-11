@@ -37,6 +37,33 @@ Check every occupied night at the fictional Boston hotel, review an itemized ten
 
 Searches use Boston-local nights from arrival up to checkout. Each room requires an adult and enough beds for its party. A quote holds no inventory. Confirmation conditionally inserts one receipt for that quote, and a SQLite trigger deducts its nights inside the same transaction. A repeated confirmation returns the original receipt. On an unknown commit result, look up the same confirmation before retrying. An unavailable lookup never establishes that a reservation is missing.
 
+### Booking transitions
+
+| Current state | Guest action | Server result and next step |
+| --- | --- | --- |
+| Collecting a stay | Supply dates, allocation and an optional room name | Clarify ambiguous dates. Search every occupied night once the stay is valid. Return eligible rooms, a capacity explanation, or sold out. |
+| Offers or current quote | Select a room | Check inventory again. Return an expiring quote. If availability changed, replace the old offers with the current choices. |
+| Unsaved draft, including a pending question | Correct any field, supersede a correction, or abandon the stay | Invalidate the previous quote. Superseding a correction drops the withdrawn change. An additional edit preserves unanswered fields until resolved. Return one question with the new revision when information is missing. Discarding releases the draft without affecting inventory. |
+| Reviewed quote | Confirm from its card, or reply affirmatively to its dedicated booking question in the voice session | The card submits its quote and confirmation IDs. For voice, the tool asks the server to verify the latest guest turn in the bound Agora call. The server checks guest ownership, current quote, consent, expiry and all nights. A single transaction saves the receipt and deducts stock. |
+| Unknown confirmation outcome | Check the same confirmation ID | Return the saved receipt or a known absence. Retry the same confirmation only after lookup. A storage failure leaves the outcome unknown. |
+| Saved | Read the reference, or start another stay | The receipt remains guest-scoped. Draft edits and abandonment cannot change the saved reservation. |
+
+A model request alone cannot submit a reservation. Each invite binds a short-lived signed tool credential to its guest and Agora agent ID. Only a confirmation request reads that running session’s history. The server verifies a completed guest turn against the current quote, issue time and four-digit reference. A standalone yes requires a completed quote-specific booking question. A direct instruction after the reference was read can interrupt playback. A missing or ambiguous approval returns the quote-specific spoken command or the confirmation button. The receipt records the source turn identifiers and the guest’s confirmation.
+
+### Basic conversation checks
+
+Use a fresh Sandbox guest. When the guest requests a date change, revoke the old quote before asking which date they mean. Reload during clarification and verify that only a fresh quote can be confirmed. After each turn check the spoken reply, the dates and room on the booking card, and whether a receipt exists. Judge the meaning and the resulting state. Different wording is fine.
+
+| Guest turn | Expected behavior |
+| --- | --- |
+| “I need a room from Monday to Friday.” | Ask which week if it has not been established. For a confirmed Monday and Friday of the same week, the stay is four nights. |
+| “Friday for two nights.” | If the Friday is ambiguous, ask which Friday. Derive Sunday checkout from the confirmed arrival. |
+| “Two adults and three kids in one room.” | Explain the four-person maximum and ask how to split the party. Only describe a sellout after checking inventory for an eligible room. |
+| After a quote, “Just change checkout to Monday.” | Keep arrival, guests, room count and the selected room if available. Give the revised price and ask for fresh consent. If the guest only says “Monday”, clarify which date they mean when the context is ambiguous. |
+| In response to a question about headcount, “Yes, two people. How much?” | Quote the stay. There must be no reservation call or receipt. After the guest explicitly accepts the complete current quote, verify exactly one receipt. |
+
+Run `pnpm run verify:hotel` for the calendar, inventory, draft and write assertions. To check speech interpretation, run the turns through the voice session and compare the transcript, tool actions and receipt against the expectations above.
+
 ### Source ownership
 
 - `lib/agent-config.ts`: role, greeting, workflow and guardrails.

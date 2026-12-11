@@ -147,7 +147,7 @@ Next.js がブラウザー用トークンを発行し、Agora Agent の起動時
 
 ### 予約はどのように試せますか？
 
-日程、人数、客室の希望を伝えます。例：「I need a room for two adults and a nine-year-old child for two nights starting tomorrow.」（訳：「明日から2泊、大人2名と9歳の子ども1名です。」）確定前に日付と合計の読み上げを依頼してください。Sandbox の予約は保存され、同じブラウザーで再読み込み後に照会できます。応答を受け取れなかった場合は元の予約を照会します。
+日程、人数、客室の希望を伝えます。例：「I need a room for two adults and a nine-year-old child for two nights starting tomorrow.」（訳：「明日から2泊、大人2名と9歳の子ども1名です。」）アシスタントが宿泊内容と料金を読み上げ、予約するかを確認します。音声で予約を承認してください。再確認を求められた場合は「Book」に続けて案内された4桁の数字を伝えるか、料金カードの **Confirm Sandbox reservation** を選んでください。Sandbox の予約は保存され、同じブラウザーで再読み込み後に照会できます。応答を受け取れなかった場合は元の予約を照会します。
 
 ### 日程や客室を選べないのはなぜですか？
 

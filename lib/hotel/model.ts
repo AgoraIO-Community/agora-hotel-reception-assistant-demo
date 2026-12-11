@@ -4,6 +4,7 @@ import { SCENARIO_KNOWLEDGE as hotel } from '../scenario-knowledge';
 export const rooms = hotel.roomTypes;
 export const preferences = [
   'Any room',
+  rooms[0].name, rooms[1].name, rooms[2].name,
   'King bed',
   'Separate beds',
   'Away from elevator',
@@ -30,20 +31,31 @@ export type Quote = {
   subtotalCents: number;
   taxCents: number;
   totalCents: number;
+  reviewQuestion?: string;
+  voiceCode?: string;
 };
+export const editableFields = ['date', 'checkIn', 'checkOut', 'party', 'preference'] as const;
+export type StayField = typeof editableFields[number];
 export type Desk = {
   revision: string;
   updatedAt: number;
   stay: Stay;
   offers: Offer[];
   quote?: Quote;
+  pendingChange?: {
+    field: StayField; question: string; choices?: string[]; roomId?: string;
+    edits?: Partial<Record<StayField, string>>;
+  };
   reference?: string;
 };
 export type HotelResult = {
   status:
+    | 'date_resolved'
+    | 'clarification'
     | 'ready'
     | 'available'
     | 'sold_out'
+    | 'no_match'
     | 'quoted'
     | 'expired'
     | 'saved'
@@ -54,6 +66,8 @@ export type HotelResult = {
     | 'not_found'
     | 'unauthorized';
   summary: string;
+  date?: string;
+  choices?: string[];
   desk?: Desk;
   source: 'Sandbox';
 };
@@ -98,5 +112,7 @@ export function matches(room: (typeof rooms)[number], stay: Stay) {
       return room.floor >= 7;
     case 'Verified accessible room':
       return false;
+    default:
+      return room.name === stay.preference;
   }
 }

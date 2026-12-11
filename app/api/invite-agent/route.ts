@@ -14,6 +14,7 @@ import { RUNTIME_PROFILE } from '@/lib/runtime-profile';
 import { getScenarioConfig, getScenarioPrompt } from '@/lib/agent-config';
 import { getScenarioTools } from '@/lib/agent-tools';
 
+import { bindHotelCall } from '@/lib/hotel/voice-confirmation';
 import { guest, ticket, toolOrigin } from '@/lib/hotel/access';
 
 // agentUid identifies the AI in the RTC channel and shares its default with the client.
@@ -51,7 +52,8 @@ export async function POST(request: NextRequest) {
     const scenario = getScenarioConfig();
     const owner = guest(request);
     const origin = toolOrigin();
-    const scenarioTools = getScenarioTools(owner && origin ? { origin, ticket: ticket('agent', owner) } : undefined);
+    const callTicket = owner && origin ? ticket('agent', owner) : undefined;
+    const scenarioTools = getScenarioTools(callTicket && origin ? {origin, ticket:callTicket} : undefined);
     // The explicit builder avoids the SDK 2.14 / agora-token 2.0.7
     // positional-argument mismatch that otherwise creates a one-second token.
     const token = ConvoAITokenBuilder.buildToken(
@@ -171,6 +173,10 @@ export async function POST(request: NextRequest) {
     });
 
     const agentId = await session.start();
+    if (owner && callTicket) {
+      try { await bindHotelCall(owner, callTicket, agentId); }
+      catch { console.warn('Hotel voice confirmation unavailable for this session'); }
+    }
 
     return NextResponse.json({
       agent_id: agentId,

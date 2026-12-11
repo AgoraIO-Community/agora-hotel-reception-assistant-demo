@@ -1,5 +1,18 @@
-.hotel-booking {
+.hotel-booking-panel {
   margin: 1rem 0;
+}
+.hotel-booking-panel > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.hotel-booking-panel > summary:hover,
+.hotel-booking-panel > summary:focus-visible {
+  color: var(--foreground);
+}
+.hotel-booking {
+  margin-top: 0.65rem;
   padding: clamp(1rem, 3vw, 1.5rem);
   border: 1px solid var(--border, #d4d4d8);
   border-radius: 1rem;
@@ -116,10 +129,10 @@
   }
 }
 
-.demo-workspace-session .demo-main-content:has(> .hotel-booking) {
+.demo-workspace-session .demo-main-content:has(> .hotel-booking-panel) {
   display: flex;
   flex-direction: column;
 }
-.demo-workspace-session .hotel-booking {
+.demo-workspace-session .hotel-booking-panel[open] {
   order: -1;
 }

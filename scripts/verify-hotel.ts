@@ -9,14 +9,110 @@ import { setupHotelDatabase } from '../lib/hotel/database';
 import { guest, cookieName, ticket, agentGuest } from '../lib/hotel/access';
 import { hotelAction, type HotelInput } from '../lib/hotel/service';
 import { getDemoDates } from '../lib/prompt-context';
+import { mock } from 'node:test';
+
+import { verifyHotelBasics } from './verify-hotel-basics';
+
+async function verifyPendingRevision() {
+  const db = createClient({url:':memory:'});
+  const dates = getDemoDates('America/New_York');
+  const call = (owner: string, input: HotelInput) => hotelAction(owner, input, async () => db);
+  try {
+    await setupHotelDatabase(db);
+    // A correction must invalidate the old quote before asking the guest a question.
+    const guest = 'changing-guest';
+    const found = await call(guest, {action:'find_rooms', checkIn:dates[1], checkOut:dates[3],
+      party:'2+0', preference:'King bed'});
+    const priced = await call(guest, {action:'quote_room', offerId:found.desk!.offers[0].id});
+    const originalQuote = priced.desk!.quote!;
+    const beforeChange = (await call(guest, { action: 'view_stay' })).desk!;
+    const confirmQuote = (q: typeof originalQuote) => call(guest, {
+      action: 'reserve_room', confirmed: true, quoteId: q.id, confirmationId: q.confirmationId,
+    });
+    const stock = async () => (await db.execute(
+      'SELECT room, night, available FROM inventory ORDER BY room, night',
+    )).rows;
+    const stockBefore = await stock();
+    const change = { action: 'revise_stay', revision: beforeChange.revision, field: 'checkOut', value: 'Saturday' };
+    const waiting = await call(guest, change);
+    assert.equal((await confirmQuote(originalQuote)).status, 'changed', 'old confirmation succeeded while checkout was unclear');
+    assert.equal(waiting.status, 'clarification');
+    assert.match(waiting.summary, /Saturday.* or .*Saturday/);
+    assert.equal(waiting.desk!.quote, undefined);
+    assert.notEqual(waiting.desk!.revision, beforeChange.revision);
+    assert.equal((await call(guest, {action:'quote_room', offerId:beforeChange.offers[0].id})).status, 'changed');
+    assert.equal((await call(guest, {action:'view_stay'})).summary, waiting.summary);
+    assert.equal((await db.execute('SELECT count(*) AS n FROM reservations')).rows[0].n, 0);
+    assert.deepEqual(await stock(), stockBefore);
+    const choices = waiting.desk!.pendingChange!.choices!;
+    assert.equal(choices.length, 2);
+    assert.equal(new Date(choices[1]+'T00:00:00Z').getUTCDay(), 6);
+    const answered = await call(guest, {...change, revision:waiting.desk!.revision, value: choices[1]});
+    assert.equal(answered.desk!.stay.checkOut, choices[1]);
+    assert.equal(answered.status, 'quoted');
+    const replacement = answered.desk!.quote!;
+    assert.equal(replacement.room.id, originalQuote.room.id);
+    assert.equal(replacement.totalCents, 17490 * (dates.indexOf(choices[1]) - 1));
+    assert.notEqual(replacement.confirmationId, originalQuote.confirmationId);
+    assert.equal((await confirmQuote(originalQuote)).status, 'changed');
+    assert.equal((await db.execute('SELECT count(*) AS n FROM reservations')).rows[0].n, 0);
+    const receipt = (await confirmQuote(replacement)).desk!.reference;
+    assert.ok(receipt);
+    assert.equal((await confirmQuote(replacement)).desk!.reference, receipt);
+    assert.equal((await call(guest, {...change, revision:answered.desk!.revision})).status, 'changed');
+    assert.equal((await call(guest, {action:'view_stay'})).desk!.reference, receipt);
+
+  } finally {
+    db.close();
+  }
+}
 
 async function main() {
+  await verifyHotelBasics();
+  await verifyPendingRevision();
   const directory = mkdtempSync(path.join(tmpdir(), 'hotel-reception-'));
   const url = pathToFileURL(path.join(directory, 'desk.sqlite')).href;
   const first = createClient({ url });
   const second = createClient({ url });
   try {
-    await setupHotelDatabase(first);
+    // The guest corrected the weekday. Resolve it before either speaking a date or searching.
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-10T15:00:00Z') });
+    try {
+      const resolve = (expression: string) =>
+        hotelAction('calendar', { action: 'resolve_stay_date', expression }, async () => {
+          throw new Error('Calendar lookup must work independently of inventory');
+        });
+      for (const [expression, date, weekday] of [
+        ['this Saturday', '2026-12-12', 'Saturday'],
+        ['Saturday this week', '2026-12-12', 'Saturday'],
+        ['Monday next week', '2026-12-14', 'Monday'],
+        ['Sat., Dec. 12th', '2026-12-12', 'Saturday'],
+        ["next week's Thursday", '2026-12-17', 'Thursday'],
+        ['Friday, December 11, 2026', '2026-12-11', 'Friday'],
+      ]) {
+        const answer = await resolve(expression);
+        assert.equal(answer.status, 'date_resolved', expression);
+        assert.equal(answer.date, date);
+        assert.ok(answer.summary.includes(weekday));
+      }
+      assert.equal((await resolve('Monday, December 11, 2026')).status, 'invalid');
+      await setupHotelDatabase(first);
+      const input = { action: 'find_rooms', checkIn: 'Monday next week', checkOut: 'December 16',
+        party: '2+0', preference: 'Any room' };
+      const found = await hotelAction('calendar', input, async () => first);
+      assert.equal(found.desk?.stay.checkIn, '2026-12-14');
+      assert.equal(found.desk?.stay.checkOut, '2026-12-16');
+      assert.equal((await hotelAction('calendar', { ...input, checkIn: 'Monday, December 11' }, async () => first)).status, 'invalid');
+      await first.execute("DELETE FROM desks WHERE owner='calendar'");
+      // Keep the last-room fixture below independent of these injected calendar dates.
+      await first.execute('DELETE FROM inventory');
+      mock.timers.setTime(new Date('2027-01-01T02:00:00Z').getTime());
+      assert.equal((await resolve('tomorrow')).date, '2027-01-01'); // Still Dec 31 in Boston.
+      mock.timers.setTime(new Date('2026-03-07T18:00:00Z').getTime());
+      assert.equal((await resolve('Monday next week')).date, '2026-03-09'); // Crosses spring DST.
+    } finally {
+      mock.timers.reset();
+    }
     const call = (owner: string, input: HotelInput) =>
       hotelAction(owner, input, async () => (owner === 'A' ? first : second));
     const dates = getDemoDates('America/New_York');
@@ -34,11 +130,11 @@ async function main() {
     assert.equal(
       (await call('A', { ...search, preference: 'Verified accessible room' }))
         .status,
-      'sold_out',
+      'no_match',
     );
     assert.equal(
       (await call('A', { ...search, party: '2+3,1+0' })).status,
-      'sold_out',
+      'no_match',
     );
     const find = async (owner: string) => {
       const found = await call(owner, search);
@@ -130,7 +226,8 @@ async function main() {
       checkOut: dates[4],
       party: '2+0,2+0',
     });
-    assert(!middle.desk?.offers.some((o) => o.room.id === 'standard-king'));
+    assert.equal(middle.status, 'available');
+    assert.deepEqual(middle.desk!.offers.map(o => o.room.id), ['family-suite']);
     const after = await call('C', {
       ...search,
       checkIn: dates[3],

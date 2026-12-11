@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { cookieName, ticket } from '../lib/hotel/access';
+import { Agent } from 'agora-agents';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ConversationPanel, type ConversationPanelProps } from '../components/agent-ui/conversation-panel';
-import assert from 'node:assert/strict';
-import { cookieName, ticket } from '../lib/hotel/access';
-import { Agent } from 'agora-agents';
 import { NextRequest } from 'next/server';
 import { getScenarioTools } from '../lib/agent-tools';
 import { getScenarioConfig, getScenarioPrompt } from '../lib/agent-config';
@@ -28,6 +31,13 @@ function verifyTranscript() {
 
 async function main() {
   verifyTranscript();
+  // The mocked invite binds a synthetic call. Keep it off any configured shared database.
+  delete process.env.TURSO_DATABASE_URL;
+  delete process.env.TURSO_AUTH_TOKEN;
+  delete process.env.VERCEL;
+  const temp = mkdtempSync(join(tmpdir(), 'hotel-invite-'));
+  process.env.HOTEL_SQLITE_FILE = join(temp, 'test.sqlite');
+  process.once('exit', () => rmSync(temp, {recursive:true,force:true}));
   const config = getScenarioConfig();
   assert.equal(getScenarioPresentation().id, config.id);
   assert.deepEqual(getScenarioTools(), []);
@@ -60,7 +70,7 @@ async function main() {
       const actual = captured as unknown as Agent;
       assert.equal(actual.advancedFeatures?.enable_rtm, true);
       assert.equal(actual.advancedFeatures?.enable_tools, Boolean(origin));
-      assert.deepEqual((actual.llm?.tools ?? []).map(t => t.function.name), origin ? ['find_rooms','quote_room','reserve_room','get_reservation'] : []);
+      assert.deepEqual((actual.llm?.tools ?? []).map(t => t.function.name), origin ? ['resolve_stay_date','find_rooms','revise_stay','quote_room','confirm_spoken_booking','view_stay','discard_stay','get_reservation'] : []);
       assert.deepEqual((sessionOptions as { remoteUids: string[] }).remoteUids, ['voice-user']);
       assert.equal(actual.instructions, getScenarioPrompt(config.id, Boolean(origin)));
     }

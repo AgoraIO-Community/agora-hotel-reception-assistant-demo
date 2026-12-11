@@ -11,7 +11,7 @@ Run the app using [local setup](README.md#run-it). Choose `Talk to hotel recepti
 - What time is check-in and breakfast?
 - I am planning a family stay. Help me think through the room options.
 
-After confirmation, reload and look up the saved Sandbox reference in the same browser.
+After the assistant reads the current quote and asks its booking question, confirm by voice (say “Book” and the four digits if prompted) or on the quote card. Reload and look up the saved Sandbox reference in the same browser.
 
 ## 3. Architecture & Tech Stack
 

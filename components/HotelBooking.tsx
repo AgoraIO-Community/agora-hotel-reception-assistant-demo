@@ -56,6 +56,15 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
   const [expired, setExpired] = useState(false);
   const generation = useRef(0);
   const running = useRef(false);
+  const panel = useRef<HTMLDetailsElement>(null);
+  const revision = desk?.revision;
+  const receipt = desk?.reference;
+  const pendingConfirmation = attempt?.confirmationId;
+  useEffect(() => {
+    if (panel.current && ((voiceActive && revision) || receipt || pendingConfirmation)) {
+      panel.current.open = true;
+    }
+  }, [voiceActive, revision, receipt, pendingConfirmation]);
 
   const apply = useCallback((data: HotelResult) => {
     setReply(data);
@@ -126,7 +135,7 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
     try {
       const data = await hotelRequest(input);
       if (
-        input.action === 'reserve_room' &&
+        (input.action === 'reserve_room' || (input.action === 'discard_stay' && input.confirmationId)) &&
         !['pending', 'unavailable'].includes(data.status)
       ) {
         setAttempt(null);
@@ -142,7 +151,7 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
       if (data.status === 'changed' && !data.desk) {
         const latest = await hotelRequest({ action: 'view_stay' });
         apply(latest);
-        if (latest.status !== 'saved' && latest.status !== 'unavailable') setReply(data);
+        if (latest.status !== 'saved' && latest.status !== 'unavailable' && latest.status !== 'clarification') setReply(data);
       }
     } finally {
       running.current = false;
@@ -152,14 +161,16 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
   function confirm(current: Attempt) {
     remember(current);
     setAttempt(current);
-    void send({ action: 'reserve_room', ...current, confirmed: true });
+    void send({ action: 'reserve_room', ...current, consent: {method:'button'}, confirmed: true });
   }
   const dates = getDemoDates(zone);
   const isExpired =
     !desk?.reference && (expired || reply?.status === 'expired');
   const unavailable = reply?.status === 'unavailable';
   return (
-    <section className="hotel-booking" aria-labelledby="hotel-booking-title">
+    <details ref={panel} className="hotel-booking-panel">
+      <summary>Reservation options</summary>
+      <section className="hotel-booking" aria-labelledby="hotel-booking-title">
       <header>
         <h2 id="hotel-booking-title">Book a stay</h2>
         <span>Sandbox</span>
@@ -187,6 +198,7 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
             Check confirmation
           </Button>
           {reply?.status === 'not_found' && (
+            <>
             <Button
               variant="outline"
               disabled={busy}
@@ -194,15 +206,27 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
             >
               Retry same confirmation
             </Button>
+            <Button variant="ghost" disabled={busy}
+              onClick={() => send({action:'discard_stay',confirmationId:attempt.confirmationId})}>Discard stay</Button>
+            </>
           )}
         </div>
       ) : desk ? (
         <>
-          <p>
+          {desk.pendingChange?.choices && (
+            <div className="hotel-actions">
+              {desk.pendingChange.choices.map(date => (
+                <Button key={date} variant="outline" disabled={busy} onClick={() =>
+                  send({ action: 'revise_stay', revision: desk.revision, field: desk.pendingChange!.field, value: date })
+                }>{date}</Button>
+              ))}
+            </div>
+          )}
+          {!desk.pendingChange && <p>
             {desk.stay.checkIn} to {desk.stay.checkOut} · Boston local time
             <br />
             {guestLabel(desk.stay)}
-          </p>
+          </p>}
           {quote ? (
             <div className="hotel-quote">
               <h3>{quote.room.name}</h3>
@@ -321,6 +345,8 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
                   ? 'Plan another stay'
                   : 'Edit stay'}
             </Button>
+            {!desk.reference && <Button variant="ghost" disabled={busy}
+              onClick={() => send({action:'discard_stay',revision:desk.revision})}>Discard stay</Button>}
             {unavailable && (
               <Button
                 variant="outline"
@@ -470,6 +496,7 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
           </form>
         </details>
       )}
-    </section>
+      </section>
+    </details>
   );
 }

@@ -17,22 +17,24 @@ export function ticket(audience: Audience, owner = randomUUID() as string) {
     audience,
     owner,
     Math.floor(Date.now() / 1000) + lifetime,
+    ...(audience === 'agent' ? [randomUUID()] : []),
   ].join('.');
   return payload + '.' + signature(payload);
 }
 function verify(raw: string | undefined, audience: Audience) {
   if (!raw || raw.length > 160) return null;
   const parts = raw.split('.');
-  const [scope, owner, expires, mac] = parts;
+  const [scope, owner, expires] = parts;
+  const mac = parts.at(-1)!;
   if (
-    parts.length !== 4 ||
+    (parts.length !== 4 && !(audience === 'agent' && parts.length === 5)) ||
     scope !== audience ||
     !/^[a-f0-9-]{36}$/.test(owner) ||
     !/^\d+$/.test(expires) ||
     Number(expires) <= Date.now() / 1000
   )
     return null;
-  const expected = Buffer.from(signature(parts.slice(0, 3).join('.')));
+  const expected = Buffer.from(signature(parts.slice(0, -1).join('.')));
   const supplied = Buffer.from(mac);
   return expected.length === supplied.length &&
     timingSafeEqual(expected, supplied)

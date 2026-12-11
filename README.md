@@ -135,7 +135,7 @@ No. The demo includes example hotel information for a simulated booking conversa
 
 ### How do I try a booking?
 
-Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. Ask it to read back the dates and total before you confirm. The Sandbox receipt can be retrieved after reload in the same browser. A lost confirmation response can be checked before retrying.
+Tell the assistant your dates, party size, and room preferences. For example, ask for a room for two adults and a nine-year-old child for two nights starting tomorrow. The assistant reads back the stay and asks the booking question for that quote. Reply to the booking question. If asked, say “Book” followed by the four digits the assistant gives you or select **Confirm Sandbox reservation** on the quote card. The Sandbox receipt can be retrieved after reload in the same browser. A lost confirmation response can be checked before retrying.
 
 ### Why won’t it accept my dates or room choice?
 

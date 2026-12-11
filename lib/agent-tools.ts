@@ -1,5 +1,5 @@
 import type { LlmTool } from 'agora-agents';
-import { preferences } from './hotel/model';
+import { editableFields, preferences } from './hotel/model';
 
 export function getScenarioTools(delivery?: {
   origin: string;
@@ -45,15 +45,32 @@ export function getScenarioTools(delivery?: {
   }
   return [
     tool(
+      'resolve_stay_date',
+      'Look up one standalone date or arrival weekday. For a stay range or checkout relative to arrival, use find_rooms or revise_stay and read the returned stay. Read the returned summary. For a correction, confirm which stay date the guest means. Ask the returned clarification once. For a first/second choice, pass the corresponding ISO date from choices.',
+      { expression: text('Copy the date phrase the guest actually said, including both weekday and date if supplied. Examples: Saturday, next Monday, Monday December 11, 2026-12-14.') },
+    ),
+    tool(
       'find_rooms',
-      'Search every occupied Sandbox night. Re-run after changes. Returns up to two eligible offers.',
+      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers.',
       {
-        checkIn: text('Boston local YYYY-MM-DD'),
-        checkOut: text('Exclusive checkout YYYY-MM-DD'),
-        party: text(
-          'Adults+children per room, comma separated, e.g. 2+1,1+0. Include infants.',
-        ),
+        checkIn: text('Guest’s check-in date phrase. Preserve their weekday and any explicit date together.'),
+        checkOut: text('Exclusive checkout: copy the stated date, weekday, or length such as "2 nights". Use a date from context if the guest confirmed the week. Otherwise ask which occurrence the guest means. Never calculate checkout yourself.'),
+        party: {
+          type: 'string',
+          pattern: '^\\s*[1-9]\\d?(?:\\+\\d{1,2})?(?:\\s*,\\s*[1-9]\\d?(?:\\+\\d{1,2})?){0,3}\\s*$',
+          description: 'One entry per room. For adults only, use "2" or "2+0" for two adults. For children, use adults+children, e.g. "2+1". Count infants.',
+        },
         preference: { type: 'string', enum: [...preferences] },
+      },
+    ),
+    tool(
+      'revise_stay',
+      'Start a requested change to the current unsaved stay immediately, including ambiguous dates. On clarification ask the returned question, then call again with the returned revision and the guest’s answer. If they choose the first or second date, use the corresponding ISO date from desk.pendingChange.choices. Read the replacement quote and ask for fresh consent.',
+      {
+        revision: text('Exact current desk.revision'),
+        field: {type: 'string', enum: [...editableFields], description: 'Use date when the guest requests a date change but the affected date is unclear.'},
+        previousChange: { type:'string', enum:['keep','replace'], description:'Use keep for an additional change or clarification. Use replace when the guest corrects or withdraws the previous request, for example “I meant arrival instead of checkout”.' },
+        value: text('New date phrase, night count such as "2 nights", room allocation, or listed preference for this field.'),
       },
     ),
     tool(
@@ -61,22 +78,14 @@ export function getScenarioTools(delivery?: {
       'Request the current itemized quote for a returned offer.',
       { offerId: text('Exact desk.offers[].id') },
     ),
-    tool(
-      'reserve_room',
-      'Only after the guest explicitly confirms the complete current quote. Repeat with the same IDs on authorized retry.',
-      {
-        quoteId: text('Exact desk.quote.id'),
-        confirmationId: text('Exact desk.quote.confirmationId'),
-        confirmed: {
-          type: 'boolean',
-          description: 'True only after explicit consent to this quote.',
-        },
-      },
-    ),
+    tool('confirm_spoken_booking', 'When the guest accepts a reviewed quote or speaks its booking command, request verification of the real guest reply. Only saved means booked. For clarification, speak the returned instruction and wait.', {}),
+    tool('view_stay', 'Read this guest’s current draft, quote or receipt after a correction, conflict or reconnect.', {}),
+    tool('discard_stay', 'Abandon the current unsaved draft at the guest’s request. A saved reservation remains retrievable.',
+      {revision:text('Exact current desk.revision')}),
     tool(
       'get_reservation',
       'Read back the saved Sandbox reservation for this guest after uncertain confirmation.',
-      { confirmationId: text('Exact confirmationId from the quote') },
+      { reference: text('The guest’s SB- reference or the exact confirmationId from the current quote') },
     ),
   ];
 }

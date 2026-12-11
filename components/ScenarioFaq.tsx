@@ -27,7 +27,7 @@ const questions = [
   },
   {
     "question": "Can I check availability or book a room?",
-    "answer": "You can compare configured demo availability and confirm a simulated stay within the next 28 days, for 1–14 nights. The assistant reviews dates, party, room details and the USD total before asking for your agreement. A successful confirmation saves a Sandbox receipt you can retrieve in this browser. No real room or payment is involved."
+    "answer": "You can compare configured demo availability and confirm a simulated stay within the next 28 days, for 1–14 nights. After the assistant reviews the stay and asks the booking question, confirm by voice. If asked, say Book followed by the four digits, or select Confirm Sandbox reservation on the quote card. A successful confirmation saves a Sandbox receipt you can retrieve in this browser. No real room or payment is involved."
   },
   {
     "question": "Can I choose a high floor or a smoking room?",

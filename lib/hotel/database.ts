@@ -16,6 +16,8 @@ export async function setupHotelDatabase(db: Client) {
        PRIMARY KEY(room, night))`,
       `CREATE TABLE IF NOT EXISTS desks (
        owner TEXT PRIMARY KEY, revision TEXT NOT NULL, data TEXT NOT NULL)`,
+      `CREATE TABLE IF NOT EXISTS hotel_calls (
+       id TEXT PRIMARY KEY, owner TEXT NOT NULL, agent TEXT NOT NULL, expires INTEGER NOT NULL)`,
       `CREATE TABLE IF NOT EXISTS reservations (
        reference TEXT PRIMARY KEY, owner TEXT NOT NULL, confirmation TEXT NOT NULL UNIQUE,
        quote TEXT NOT NULL UNIQUE, data TEXT NOT NULL)`,

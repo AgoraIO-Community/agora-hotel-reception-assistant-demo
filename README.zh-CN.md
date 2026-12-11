@@ -147,7 +147,7 @@ Next.js 签发浏览器 token，并在启动 Agora Agent 时提供场景指令�
 
 ### 如何体验预订？
 
-说明日期、人数和房型偏好。例如可以说：“I need a room for two adults and a nine-year-old child for two nights starting tomorrow.”（意为“明天起住两晚，两名成人和一名九岁儿童。”）确认前请助手复述日期和总额。Sandbox 预订会保存，刷新后可在原浏览器查回。确认回执丢失时先核实原订单。
+说明日期、人数和房型偏好。例如可以说：“I need a room for two adults and a nine-year-old child for two nights starting tomorrow.”（意为“明天起住两晚，两名成人和一名九岁儿童。”）助手会复述住宿信息并询问是否按当前报价预订。听完订房问题，明确同意预订；需要再次核实时，说 “Book” 加上助手读出的四位数字，或点击报价卡的 **Confirm Sandbox reservation**。Sandbox 预订会保存，刷新后可在原浏览器查回。确认回执丢失时先核实原订单。
 
 ### 为什么日期或房型无法被接受？
 
