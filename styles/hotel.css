@@ -136,3 +136,9 @@
 .demo-workspace-session .hotel-booking-panel[open] {
   order: -1;
 }
+
+@media (max-width: 800px) {
+  .demo-workspace-session .hotel-booking-panel[open] {
+    margin-block-start: 0;
+  }
+}

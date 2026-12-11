@@ -27,6 +27,26 @@ function verifyTranscript() {
   const transcript = render(messages, 'listening');
   assert.equal(transcript.split('data-slot="message"').length - 1, messages.length);
   for (const message of messages) assert.ok(transcript.includes(message.text));
+
+  const quote = "Here's the quote:- **Room Type:** Family Suite- **Total:** $547.80This quote expires soon.";
+  const guest = '**Guest wording**  <em>Book 6276</em>';
+  const formatted = [
+    { id: '3', role: 'agent' as const, text: quote },
+    { id: '4', role: 'user' as const, text: guest },
+  ];
+  for (const state of ['speaking', 'ended'] as const) {
+    const html = render(formatted, state);
+    assert.match(html, /<li><strong>Room Type:<\/strong> Family Suite<\/li>/);
+    assert.match(html, /<li><strong>Total:<\/strong> \$547\.80<\/li><\/ul><p>This quote expires soon\.<\/p>/);
+    assert.ok(html.includes('**Guest wording**  &lt;em&gt;Book 6276&lt;/em&gt;'));
+  }
+  const partial = render([{ id: '5', role: 'agent', streaming: true, text: 'Details:\n\n- **Check-in*' }], 'speaking');
+  assert.match(partial, /<p>Details:<\/p><ul><li><strong>Check-in<\/strong>/);
+  const prose = render([{ id: '7', role: 'agent', text: 'Hello.World!See https://example.com/?guest=yes.' }], 'ended');
+  assert.ok(prose.includes('Hello. World! See https://example.com/?guest=yes.'));
+  const receipt = 'SB-01533787-eeca-465b-a371-a4c641c9dcda';
+  const html = render([{ id: '6', role: 'agent', text: '- **Reference:** ' + receipt + 'If you need <help>.' }], 'ended');
+  assert.ok(html.includes(receipt + '</li></ul><p>If you need &lt;help&gt;.</p>'));
 }
 
 async function main() {

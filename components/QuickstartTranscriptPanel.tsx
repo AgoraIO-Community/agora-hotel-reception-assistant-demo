@@ -39,7 +39,7 @@ export function QuickstartTranscriptPanel({
       messages={messages.map((message) => ({
         id: `${message.uid}-${message.turn_id ?? message.createdAt ?? 'current'}`,
         role: String(message.uid) === agentUID ? 'agent' : 'user',
-        text: message.text?.trim() || '…',
+        text: message.text || '…',
         createdAt: message.createdAt,
         streaming: message === currentInProgressMessage,
       }))}

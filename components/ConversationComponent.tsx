@@ -480,7 +480,6 @@ export default function ConversationComponent({
 
   // The toolkit uses uid="0" for local user speech — remap to actual RTC UID
   // so the transcript panel renders user messages on the correct side.
-  // Also normalize punctuation spacing for display when upstream text arrives compacted.
   const transcript = useMemo(() => {
     return normalizeTranscript(rawTranscript, String(client.uid));
   }, [rawTranscript, client.uid]);
@@ -614,7 +613,7 @@ export default function ConversationComponent({
       ).map((message) => ({
         id: `${message.uid}-${message.turn_id ?? message.createdAt ?? 'current'}`,
         role: String(message.uid) === agentUID ? 'agent' : 'user',
-        text: message.text?.trim() || '…',
+        text: message.text || '…',
         createdAt: message.createdAt,
         streaming: message === currentInProgressMessage,
       })),

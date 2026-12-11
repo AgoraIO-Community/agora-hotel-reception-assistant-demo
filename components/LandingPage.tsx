@@ -9,6 +9,7 @@ import { ScenarioIdentity } from './ScenarioIdentity';
 import { Dialog } from './ui/dialog';
 import { ScenarioFaq } from './ScenarioFaq';
 import { ConversationWorkspace } from './ConversationWorkspace';
+import { VoiceDockHost } from './QuickstartConversationLayout';
 import { QuickstartPreCallCard } from './QuickstartPreCallCard';
 import { ScenarioInspector } from './ScenarioInspector';
 import { DeveloperGuide } from './DeveloperGuide';
@@ -335,6 +336,7 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
   const scenario = getScenarioPresentation();
   const [feedbackPlacement, setFeedbackPlacement] = useState<'pre_call' | 'header' | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [dockHost, setDockHost] = useState<HTMLDivElement | null>(null);
   const activity: AgentSignalSnapshot = !active && error
     ? { state: 'error', micEnabled: false }
     : loading ? { state: 'connecting', micEnabled: false } : ui.activity;
@@ -342,7 +344,7 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
     ? { ...ui.inspection, lifecycle: 'error', agentState: 'error', events: [...ui.inspection.events, { id: 'session-error', time: ui.inspection.startedAt ?? 0, kind: 'error', label: 'Session needs attention', detail: error }] }
     : ui.inspection;
   return (
-    <div className="demo-shell">
+    <div className="demo-shell" data-in-call={active || undefined}>
       <Dialog>
         <ScenarioIdentity
           scenario={scenario}
@@ -355,7 +357,7 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
         {feedbackPlacement ? <FeedbackDrawer placement={feedbackPlacement} hadSession={active || inspection.lifecycle === 'ended'} /> : null}
       </Dialog>
       <ConversationWorkspace scenario={scenario} activity={activity} inspection={inspection}>
-        {active ? children : inspection.lifecycle === 'ended' ? (
+        {active ? <VoiceDockHost.Provider value={dockHost}>{children}</VoiceDockHost.Provider> : inspection.lifecycle === 'ended' ? (
           <section className="demo-session demo-session-ended">
             <div className="demo-session-heading">
               <div>
@@ -379,6 +381,7 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
         )}
         {business}
       </ConversationWorkspace>
+      {active && <div className="demo-dock-host" ref={setDockHost} />}
       <ScenarioInspector scenario={scenario} snapshot={inspection} outcome={ui.outcome} onOutcomeChange={ui.setOutcome} open={inspectorOpen} onOpenChange={setInspectorOpen} />
       <DeveloperGuide scenario={scenario} open={buildOpen} onOpenChange={onBuildOpenChange} onCloseAutoFocus={onCloseBuildAutoFocus} />
     </div>

@@ -159,12 +159,15 @@ html.agent-ui-root .demo-session-ended .demo-transcript-navigation [data-slot='m
   translate: none;
 }
 
-/* Voice dock: a compact group centered under the transcript. */
 html.agent-ui-root .demo-dock-host {
+  flex: none;
   display: flex;
   justify-content: center;
-  padding-top: var(--ui-space-3);
-  margin-top: var(--ui-space-2);
+  border-top: 1px solid var(--ui-color-line);
+  padding: 10px max(8px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+html.agent-ui-root .demo-dock-host:empty {
+  display: none;
 }
 html.agent-ui-root .demo-voice-dock {
   flex-wrap: nowrap;
@@ -183,6 +186,15 @@ html.agent-ui-root .demo-voice-dock .ui-button[data-muted] {
 }
 
 @media (max-width: 360px) {
+  html.agent-ui-root .demo-dock-host {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
+  html.agent-ui-root .demo-voice-dock {
+    padding: 4px;
+  }
+  html.agent-ui-root .demo-voice-dock-call {
+    gap: 4px;
+  }
   html.agent-ui-root .demo-workspace-ready .demo-sidebar {
     width: 80px;
   }
@@ -190,4 +202,12 @@ html.agent-ui-root .demo-voice-dock .ui-button[data-muted] {
     padding-inline-end: 88px;
     font-size: 1.75rem;
   }
+}
+
+.demo-agent-transcript > * + * {
+  margin-block-start: 0.6em;
+}
+.demo-agent-transcript ul {
+  list-style: disc;
+  padding-inline-start: 1.4em;
 }

@@ -2,6 +2,7 @@
 
 import { Fragment, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 
+import { AgentTranscriptText } from './agent-transcript-text';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import {
   Message,
@@ -153,7 +154,11 @@ export function ConversationPanel({
                             }
                             align={message.role === 'user' ? 'end' : 'start'}
                           >
-                            <BubbleContent>{message.text}</BubbleContent>
+                            <BubbleContent>
+                              {message.role === 'agent' ? (
+                                <AgentTranscriptText text={message.text} streaming={message.streaming} />
+                              ) : message.text}
+                            </BubbleContent>
                           </Bubble>
                         </MessageContent>
                       </Message>

@@ -6,16 +6,6 @@ import {
 } from 'agora-agent-client-toolkit';
 import type { IMessageListItem } from 'agora-agent-uikit';
 
-// Fixes compacted punctuation emitted by some TTS/ASR providers where sentence-ending
-// characters run directly into the next word (e.g. "Hello.World" → "Hello. World").
-export function normalizeTranscriptSpacing(text: string): string {
-  return text
-    .replace(/([.!?])([A-Za-z])/g, '$1 $2')
-    .replace(/,([A-Za-z])/g, ', $1')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
 // Agora timestamps vary by source: some RTM payloads use Unix-seconds while
 // RTC events use milliseconds. Values already above 1e12 are milliseconds; others need scaling.
 export function normalizeTimestampMs(timestamp: number): number {
@@ -43,18 +33,14 @@ export function toMessageListItem(
 
 // uid="0" is the toolkit's sentinel for local-user speech. Without remapping it to
 // the actual RTC UID, the transcript panel renders the user's speech on the agent's side.
-// Also normalises punctuation spacing so all turns display consistently.
+// Preserve the original turn text for the Inspector and the ended-session transcript.
 export function normalizeTranscript(
   transcript: TranscriptHelperItem<Partial<UserTranscription | AgentTranscription>>[],
   localUID: string,
 ) {
   return transcript.map((item) => {
     const remappedUID = item.uid === '0' ? localUID : item.uid;
-    const normalizedText =
-      typeof item.text === 'string'
-        ? normalizeTranscriptSpacing(item.text)
-        : item.text;
-    return { ...item, uid: remappedUID, text: normalizedText };
+    return { ...item, uid: remappedUID };
   });
 }
 

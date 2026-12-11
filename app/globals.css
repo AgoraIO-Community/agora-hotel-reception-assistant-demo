@@ -162,12 +162,24 @@ button:disabled {
   border: 1px solid var(--border);
   padding: 12px 16px;
 }
-.demo-dock-host {
-  position: relative;
-  flex-shrink: 0;
-  padding-top: 24px;
-  margin-top: 16px;
-  z-index: 10;
+/* The content scrollport and the dock occupy separate rows of the call viewport. */
+.demo-shell[data-in-call] {
+  height: 100dvh;
+  min-height: 0;
+  overflow: clip;
+}
+.demo-shell[data-in-call] > .demo-header {
+  flex: none;
+}
+.demo-shell[data-in-call] > .demo-content-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: size;
+}
+.demo-shell[data-in-call] .demo-session {
+  --demo-session-height: clamp(240px, calc(100cqh - 48px), 820px);
 }
 .demo-session-meta {
   display: flex;
@@ -715,6 +727,15 @@ button:disabled {
 .demo-workspace-session .demo-sidebar {
   padding-top: 28px;
 }
+.demo-workspace-session .demo-agent {
+  display: grid;
+  gap: 8px;
+}
+.demo-workspace-session .demo-agent-control {
+  position: static;
+  justify-self: end;
+}
+
 .demo-workspace-fallback {
   min-height: 240px;
   display: grid;
@@ -795,33 +816,30 @@ button:disabled {
     line-height: 26px;
   }
   .demo-workspace-session {
-    position: relative;
-    grid-template-columns: 1fr;
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
   }
   .demo-workspace-session .demo-sidebar {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    width: 140px;
+    grid-row: 1;
     padding: 0;
   }
-  .demo-workspace-session .demo-signal-canvas {
-    height: 72px;
+  .demo-workspace-session .demo-agent {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(76px, 31vw, 128px) auto;
+    align-items: center;
+    gap: 14px;
   }
   .demo-workspace-session .demo-agent-control {
-    top: -12px;
-    right: -4px;
+    grid-area: 1 / 3;
+  }
+  .demo-workspace-session .demo-signal-canvas {
+    grid-area: 1 / 2;
+    min-width: 0;
+    height: 48px;
   }
   .demo-workspace-session .demo-agent-copy {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-  }
-  .demo-session-heading {
-    padding-right: 148px;
+    grid-area: 1 / 1;
+    text-align: start;
   }
   .demo-session-heading h2 {
     font-size: 24px;
