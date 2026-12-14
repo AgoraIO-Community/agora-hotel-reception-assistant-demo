@@ -149,7 +149,9 @@ export default function LandingPage() {
               setAgentJoinError(true);
               return null;
             }
-            return res.json() as Promise<AgentResponse>;
+            const agent = (await res.json()) as AgentResponse;
+            if (!agent.agent_uid) setAgentJoinError(true);
+            return agent;
           })
           .catch((err) => {
             console.error('Failed to start conversation with agent:', err);
@@ -173,7 +175,12 @@ export default function LandingPage() {
 
       // 3. All dependencies ready — store state and show conversation
       setRtmClient(rtm);
-      setAgoraData({ ...responseData, agentId: agentData?.agent_id, startedAt: Date.now() });
+      setAgoraData({
+        ...responseData,
+        agentId: agentData?.agent_id,
+        agentUid: agentData?.agent_uid,
+        startedAt: Date.now(),
+      });
       setShowConversation(true);
     } catch (err) {
       setError(`Could not connect to ${getScenarioPresentation().name}. Please try again.`);
