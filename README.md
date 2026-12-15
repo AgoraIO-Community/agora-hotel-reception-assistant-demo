@@ -21,6 +21,7 @@ A hotel reception voice AI demo built with Agora and Next.js. Explore a fictiona
 
 ## Features
 
+- **Room cards:** choose dates and guests, then select **Review quote** to check availability. During a call, use the Rooms, Quote or Receipt tab on mobile. **Find a reservation** retrieves a reference in the same browser.
 - **Hotel questions:** ask about check-in, breakfast, room types, bedding, and configured hotel policies.
 - **Room comparisons:** discuss your party size and preferences, such as separate beds or a family room.
 - **Simulated stay:** choose dates and review an example room subtotal, tax, and total before confirming.

@@ -29,9 +29,6 @@ import type {
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
 
-// Compute Boston-local booking dates when the guest opens the page.
-const HotelBooking = dynamic(() => import('./HotelBooking').then(module => module.HotelBooking), { ssr: false });
-
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {
   ssr: false,
@@ -291,7 +288,7 @@ export default function LandingPage() {
   }, [showConversation, agoraData, handleEndConversation]);
 
   return (
-    <ScenarioShell ui={ui} active={showConversation} loading={isLoading} error={error} disabled={false} onStart={handleStartConversation} endedByTimeout={endedByTimeout} business={<HotelBooking voiceActive={showConversation} />}
+    <ScenarioShell ui={ui} active={showConversation} loading={isLoading} error={error} disabled={false} onStart={handleStartConversation} endedByTimeout={endedByTimeout}
       onBuild={openBuild} buildOpen={buildOpen} onBuildOpenChange={setBuildOpen} onCloseBuildAutoFocus={restoreBuildFocus}
     >
       {agentJoinError && <p role="alert">The assistant could not connect. End this session and try again.</p>}
@@ -325,7 +322,7 @@ function useScenarioUi() {
 
 type ScenarioUi = ReturnType<typeof useScenarioUi>;
 
-function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, onBuild, buildOpen, onBuildOpenChange, onCloseBuildAutoFocus, children, business, endedByTimeout = false }: {
+function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, onBuild, buildOpen, onBuildOpenChange, onCloseBuildAutoFocus, children, endedByTimeout = false }: {
   ui: ScenarioUi;
   active: boolean;
   loading: boolean;
@@ -337,7 +334,6 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
   onBuildOpenChange: (open: boolean) => void;
   onCloseBuildAutoFocus: (event: Event) => void;
   children: ReactNode;
-  business?: ReactNode;
   endedByTimeout?: boolean;
 }) {
   const scenario = getScenarioPresentation();
@@ -363,7 +359,7 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
       <Dialog open={feedbackPlacement !== null} onOpenChange={open => { if (!open) setFeedbackPlacement(null); }}>
         {feedbackPlacement ? <FeedbackDrawer placement={feedbackPlacement} hadSession={active || inspection.lifecycle === 'ended'} /> : null}
       </Dialog>
-      <ConversationWorkspace scenario={scenario} activity={activity} inspection={inspection}>
+      <ConversationWorkspace scenario={scenario} activity={activity} active={active} ended={inspection.lifecycle === 'ended'}>
         {active ? <VoiceDockHost.Provider value={dockHost}>{children}</VoiceDockHost.Provider> : inspection.lifecycle === 'ended' ? (
           <section className="demo-session demo-session-ended">
             <div className="demo-session-heading">
@@ -386,7 +382,6 @@ function ScenarioShell({ ui, active, loading, error, disabled = false, onStart, 
         ) : (
           <QuickstartPreCallCard scenario={scenario} isLoading={loading} disabled={disabled} error={error} onStart={onStart} onBuild={onBuild} onRequestUseCase={() => setFeedbackPlacement('pre_call')} />
         )}
-        {business}
       </ConversationWorkspace>
       {active && <div className="demo-dock-host" ref={setDockHost} />}
       <ScenarioInspector scenario={scenario} snapshot={inspection} outcome={ui.outcome} onOutcomeChange={ui.setOutcome} open={inspectorOpen} onOpenChange={setInspectorOpen} />

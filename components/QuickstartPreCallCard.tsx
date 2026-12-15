@@ -1,50 +1,10 @@
 'use client';
 
-import { Loader2, Mic, BedDouble, BadgeDollarSign, CalendarCheck } from 'lucide-react';
+import { Loader2, AudioLines, MapPin } from 'lucide-react';
 import { Button } from './ui/button';
 import { Alert, AlertDescription } from './ui/alert';
 import { UseCaseRequestLink } from './DemoFeedback';
 import type { ScenarioPresentation } from '@/lib/presentation';
-
-const featureIcons = { bedDouble: BedDouble, badgeDollarSign: BadgeDollarSign, calendarCheck: CalendarCheck } as const;
-
-function ScenarioFeatures({ scenario }: { scenario: ScenarioPresentation }) {
-  return (
-    <>
-      {scenario.features.length ? (
-        <section
-          className="demo-features"
-          aria-label={scenario.featuresHeading}
-        >
-          <h3>
-            <span className="demo-feature-comparison">
-              {scenario.featuresHeading}
-            </span>
-          </h3>
-          <ul>
-            {scenario.features.map((feature) => {
-              const Icon = featureIcons[feature.icon];
-              return (
-                <li key={feature.title}>
-                  <Icon className="demo-feature-icon" aria-hidden="true" />
-                  {feature.title}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-      <div className="demo-built-with">
-        <span>Built with</span>
-        <ul aria-label="Technology stack">
-          {scenario.builtWith.map((technology) => (
-            <li key={technology}>{technology}</li>
-          ))}
-        </ul>
-      </div>
-    </>
-  );
-}
 
 export function QuickstartPreCallCard({
   scenario,
@@ -65,9 +25,9 @@ export function QuickstartPreCallCard({
 }) {
   return (
     <section className="demo-welcome">
+      <div className="hotel-place"><MapPin size={16} /> Agora Riverside Hotel · Boston, MA</div>
       <h2>{scenario.name}</h2>
       <p className="demo-lead">{scenario.summary}</p>
-      <ScenarioFeatures scenario={scenario} />
       <div className="demo-welcome-actions">
         <Button
           size="lg"
@@ -78,7 +38,7 @@ export function QuickstartPreCallCard({
           {isLoading ? (
             <Loader2 className="animate-spin" data-icon="inline-start" />
           ) : (
-            <Mic data-icon="inline-start" />
+            <AudioLines data-icon="inline-start" />
           )}
           {isLoading ? 'Connecting…' : scenario.startLabel}
         </Button>

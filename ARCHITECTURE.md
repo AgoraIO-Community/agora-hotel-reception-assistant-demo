@@ -2,6 +2,8 @@
 
 ## Components
 
+The room cards use the configured hotel catalog and illustrative generated photos. HotelBooking checks the selected room with find_rooms before requesting quote_room. The desktop workspace shows the call and stay side by side. On mobile both remain mounted when switching views to preserve audio and booking state.
+
 The browser and authenticated voice tools share the Next.js hotel endpoint. A signed guest cookie scopes each reservation. Agent invitations can issue a short-lived tool credential without contacting the database.
 
 ## Session time limit

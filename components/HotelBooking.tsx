@@ -3,16 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './ui/button';
 import { hotelRequest } from '@/lib/hotel/browser';
-import {
-  money,
-  preferences,
-  terms,
-  type Desk,
-  type HotelResult,
-  type Stay,
-} from '@/lib/hotel/model';
+import { money, rooms, terms, type Desk, type HotelResult, type Stay } from '@/lib/hotel/model';
 import { getDemoDates } from '@/lib/prompt-context';
-import '@/styles/hotel.css';
+import Image from 'next/image';
+import {
+  ArrowRight,
+  BedDouble,
+  Check,
+  CircleCheck,
+  Copy,
+  Hotel,
+  Search,
+  Timer,
+  Users,
+} from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
+import { StayPicker, stayDates } from './StayPicker';
 
 const zone = 'America/New_York';
 const pendingKey = 'hotel.pending-confirmation.v1';
@@ -38,14 +44,111 @@ function guestLabel(stay: Stay) {
   return stay.guests
     .map(({ adults, children }, i) => {
       const party = [adults + (adults === 1 ? ' adult' : ' adults')];
-      if (children)
-        party.push(children + (children === 1 ? ' child' : ' children'));
+      if (children) party.push(children + (children === 1 ? ' child' : ' children'));
       return 'Room ' + (i + 1) + ' · ' + party.join(', ');
     })
     .join(' / ');
 }
 
-export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
+type Room = (typeof rooms)[number];
+
+function RoomPhoto({ room }: { room: Room }) {
+  return (
+    <Image
+      src={`/hotel/${room.id}.webp`}
+      alt={room.name}
+      className="hotel-photo"
+      width={826}
+      height={460}
+      unoptimized
+    />
+  );
+}
+
+function ReservationReference({ value }: { value: string }) {
+  const [feedback, setFeedback] = useState('');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback('Copied');
+    } catch {
+      setFeedback('Select the reference to copy it.');
+    }
+  }
+  return (
+    <div className="hotel-reference">
+      <div>
+        Reservation reference<code>{value}</code>
+      </div>
+      <Button variant="outline" size="icon" aria-label="Copy reference" onClick={copy}>
+        {feedback === 'Copied' ? <Check /> : <Copy />}
+      </Button>
+      {feedback && <small role="status">{feedback}</small>}
+    </div>
+  );
+}
+
+function QuoteActions({
+  quote,
+  busy,
+  onRefresh,
+  onConfirm,
+}: {
+  quote: NonNullable<Desk['quote']>;
+  busy: boolean;
+  onRefresh: () => void;
+  onConfirm: () => void;
+}) {
+  const [seconds, setSeconds] = useState(() => Math.ceil((quote.expiresAt - Date.now()) / 1000));
+  const [reviewed, setReviewed] = useState(false);
+  useEffect(() => {
+    const tick = () => setSeconds(Math.ceil((quote.expiresAt - Date.now()) / 1000));
+    const clock = window.setInterval(tick, 1000);
+    // A second tap on Refresh must not also accept the newly returned price.
+    const delay = window.setTimeout(() => setReviewed(true), 900);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(delay);
+      window.clearInterval(clock);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [quote.expiresAt]);
+  const expired = seconds <= 0;
+  return (
+    <div className="hotel-confirm">
+      <span role="timer">
+        <Timer size={15} />
+        {expired
+          ? 'Quote expired'
+          : `Expires in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+      </span>
+      {expired ? (
+        <Button key="refresh" disabled={busy} variant="outline" onClick={onRefresh}>
+          Refresh quote
+        </Button>
+      ) : (
+        <Button
+          key="confirm"
+          disabled={busy || !reviewed}
+          onClick={() => {
+            if (Date.now() < quote.expiresAt) onConfirm();
+            else setSeconds(0);
+          }}
+        >
+          Confirm Sandbox reservation
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function HotelBooking({
+  voiceActive,
+  onLabelChange,
+}: {
+  voiceActive: boolean;
+  onLabelChange: (label: string) => void;
+}) {
   const [form, setForm] = useState(initialStay);
   const [desk, setDesk] = useState<Desk>();
   const [reply, setReply] = useState<HotelResult>();
@@ -53,29 +156,24 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
   const [reference, setReference] = useState('');
   const [historicalReceipt, setHistoricalReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [expired, setExpired] = useState(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const [lookupError, setLookupError] = useState('');
   const generation = useRef(0);
   const running = useRef(false);
-  const panel = useRef<HTMLDetailsElement>(null);
-  const revision = desk?.revision;
+  const panel = useRef<HTMLElement>(null);
+  const quote = desk?.quote;
   const receipt = desk?.reference;
-  const pendingConfirmation = attempt?.confirmationId;
+  const label = receipt ? 'Receipt' : quote ? 'Quote' : 'Rooms';
   useEffect(() => {
-    if (panel.current && ((voiceActive && revision) || receipt || pendingConfirmation)) {
-      panel.current.open = true;
-    }
-  }, [voiceActive, revision, receipt, pendingConfirmation]);
+    onLabelChange(label);
+  }, [label, onLabelChange]);
 
   const apply = useCallback((data: HotelResult) => {
     setReply(data);
     setHistoricalReceipt(false);
     if (data.desk) {
-      setExpired(
-        Boolean(data.desk.quote && data.desk.quote.expiresAt <= Date.now()),
-      );
       setDesk(data.desk);
       setForm(data.desk.stay);
-      if (data.desk.reference) setReference(data.desk.reference);
     } else if (data.status === 'ready') {
       setDesk(undefined);
     }
@@ -88,7 +186,7 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
     let live = true;
     let polling = false;
     async function refresh() {
-      if (running.current || polling || document.hidden) return;
+      if (historicalReceipt || lookupOpen || running.current || polling || document.hidden) return;
       polling = true;
       const version = generation.current;
       let previous: Attempt | null = null;
@@ -116,43 +214,53 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
       live = false;
       window.clearInterval(timer);
     };
-  }, [voiceActive, apply]);
-  const quote = desk?.quote;
-  useEffect(() => {
-    const end = quote?.expiresAt;
-    if (!end) return;
-    const timer = window.setTimeout(
-      () => setExpired(true),
-      Math.max(0, end - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [quote?.expiresAt]);
-  async function send(input: Record<string, unknown>) {
+  }, [voiceActive, apply, historicalReceipt, lookupOpen]);
+  async function send(input: Record<string, unknown>, requestedRoom?: Room) {
     if (running.current) return;
     running.current = true;
     generation.current++;
     setBusy(true);
     try {
-      const data = await hotelRequest(input);
+      let data = await hotelRequest(input);
+      if (requestedRoom && data.status === 'available') {
+        const offer = data.desk?.offers.find((item) => item.room.id === requestedRoom.id);
+        if (offer) data = await hotelRequest({ action: 'quote_room', offerId: offer.id });
+      }
+      const lookingUp = input.action === 'get_reservation' && Boolean(input.reference);
+      if (lookingUp) {
+        if (data.status !== 'saved') {
+          setLookupError(data.summary);
+          return;
+        }
+        setLookupOpen(false);
+      }
       if (
-        (input.action === 'reserve_room' || (input.action === 'discard_stay' && input.confirmationId)) &&
+        (input.action === 'reserve_room' ||
+          (input.action === 'discard_stay' && input.confirmationId)) &&
         !['pending', 'unavailable'].includes(data.status)
       ) {
         setAttempt(null);
         remember(null);
       }
       apply(data);
-      if (
-        input.action === 'get_reservation' &&
-        input.reference &&
-        data.status === 'saved'
-      )
-        setHistoricalReceipt(true);
+      if (lookingUp) setHistoricalReceipt(true);
       if (data.status === 'changed' && !data.desk) {
         const latest = await hotelRequest({ action: 'view_stay' });
         apply(latest);
-        if (latest.status !== 'saved' && latest.status !== 'unavailable' && latest.status !== 'clarification') setReply(data);
+        if (
+          latest.status !== 'saved' &&
+          latest.status !== 'unavailable' &&
+          latest.status !== 'clarification'
+        )
+          setReply(data);
       }
+      requestAnimationFrame(() => {
+        const container = panel.current;
+        if (!container) return;
+        container.scrollTop = 0;
+        if (container.getBoundingClientRect().top > 100)
+          container.scrollIntoView({ block: 'start' });
+      });
     } finally {
       running.current = false;
       setBusy(false);
@@ -161,29 +269,94 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
   function confirm(current: Attempt) {
     remember(current);
     setAttempt(current);
-    void send({ action: 'reserve_room', ...current, consent: {method:'button'}, confirmed: true });
+    void send({
+      action: 'reserve_room',
+      ...current,
+      consent: { method: 'button' },
+      confirmed: true,
+    });
   }
-  const dates = getDemoDates(zone);
-  const isExpired =
-    !desk?.reference && (expired || reply?.status === 'expired');
+  function search(stay: Stay, room?: Room) {
+    setForm(stay);
+    void send(
+      {
+        action: 'find_rooms',
+        ...stay,
+        preference: room?.name ?? stay.preference,
+        party: stay.guests.map((p) => p.adults + '+' + p.children).join(','),
+      },
+      room,
+    );
+  }
   const unavailable = reply?.status === 'unavailable';
+  const title = receipt ? 'Reservation confirmed' : quote ? 'Review your stay' : 'Rooms & rates';
   return (
-    <details ref={panel} className="hotel-booking-panel">
-      <summary>Reservation options</summary>
-      <section className="hotel-booking" aria-labelledby="hotel-booking-title">
+    <section className="hotel-booking" ref={panel} aria-labelledby="hotel-booking-title">
       <header>
-        <h2 id="hotel-booking-title">Book a stay</h2>
-        <span>Sandbox</span>
+        <h2 id="hotel-booking-title">
+          {receipt && <CircleCheck />} {title}
+        </h2>
+        <div className="hotel-tools">
+          {!attempt && !quote && !desk?.pendingChange && (
+            <StayPicker stay={form} busy={busy} onSearch={search} />
+          )}
+          {!attempt && (
+            <Dialog
+              open={lookupOpen}
+              onOpenChange={(open) => {
+                setLookupOpen(open);
+                if (open) setReference('');
+                setLookupError('');
+              }}
+            >
+              <DialogTrigger asChild>
+                <Button variant="outline" disabled={busy}>
+                  <Search />
+                  Find a reservation
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="hotel-dialog">
+                <DialogTitle>Find a reservation</DialogTitle>
+                <DialogDescription>
+                  Use a Sandbox reference saved in this browser.
+                </DialogDescription>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const id = reference.trim();
+                    if (!id) return setLookupError('Enter a reservation reference.');
+                    void send({ action: 'get_reservation', reference: id });
+                  }}
+                >
+                  <label>
+                    Reservation reference
+                    <input
+                      value={reference}
+                      required
+                      maxLength={100}
+                      placeholder="SB-…"
+                      onChange={(event) => {
+                        setLookupError('');
+                        setReference(event.target.value);
+                      }}
+                    />
+                  </label>
+                  {lookupError && <p role="alert">{lookupError}</p>}
+                  <Button type="submit" disabled={busy}>
+                    Look up
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
       </header>
-      {reply && reply.status !== 'ready' && (
+      {reply && !['ready', 'quoted', 'saved', 'available'].includes(reply.status) && (
         <p className="hotel-status" role="status">
-          {reply.status === 'saved'
-            ? 'Your Sandbox reservation is saved.'
-            : reply.status === 'quoted'
-              ? 'Review your stay before confirming.'
-              : reply.summary}
+          {reply.summary}
         </p>
       )}
+      {busy && <p role="status">Checking your stay…</p>}
       {attempt ? (
         <div className="hotel-actions">
           <Button
@@ -199,304 +372,166 @@ export function HotelBooking({ voiceActive }: { voiceActive: boolean }) {
           </Button>
           {reply?.status === 'not_found' && (
             <>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => confirm(attempt)}
-            >
-              Retry same confirmation
-            </Button>
-            <Button variant="ghost" disabled={busy}
-              onClick={() => send({action:'discard_stay',confirmationId:attempt.confirmationId})}>Discard stay</Button>
+              <Button variant="outline" disabled={busy} onClick={() => confirm(attempt)}>
+                Retry same confirmation
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  send({ action: 'discard_stay', confirmationId: attempt.confirmationId })
+                }
+              >
+                Discard stay
+              </Button>
             </>
           )}
         </div>
-      ) : desk ? (
-        <>
-          {desk.pendingChange?.choices && (
-            <div className="hotel-actions">
-              {desk.pendingChange.choices.map(date => (
-                <Button key={date} variant="outline" disabled={busy} onClick={() =>
-                  send({ action: 'revise_stay', revision: desk.revision, field: desk.pendingChange!.field, value: date })
-                }>{date}</Button>
-              ))}
-            </div>
-          )}
-          {!desk.pendingChange && <p>
-            {desk.stay.checkIn} to {desk.stay.checkOut} · Boston local time
-            <br />
-            {guestLabel(desk.stay)}
-          </p>}
-          {quote ? (
-            <div className="hotel-quote">
-              <h3>{quote.room.name}</h3>
-              <p>
-                {quote.room.bedding} · Floor {quote.room.floor} ·{' '}
-                {quote.room.elevatorPosition}
-              </p>
-              <dl>
-                <dt>Per room, per night</dt>
-                <dd>{money(quote.room.nightlyRateUsd * 100)}</dd>
-                <dt>Room subtotal</dt>
-                <dd>{money(quote.subtotalCents)}</dd>
-                <dt>Tax (10%)</dt>
-                <dd>{money(quote.taxCents)}</dd>
-                <dt>
-                  <strong>Total</strong>
-                </dt>
-                <dd>
-                  <strong>{money(quote.totalCents)}</strong>
-                </dd>
-              </dl>
-              <p>
-                Breakfast excluded. Check-in from 3 PM, checkout by noon.{' '}
-                {terms}
-              </p>
-              {desk.reference ? (
-                <p>
-                  <strong>Reservation reference</strong>
-                  <br />
-                  {desk.reference}
-                </p>
-              ) : (
-                <>
-                  <p>
-                    {isExpired ? 'Quote expired' : 'Quote expires'} ·{' '}
-                    {new Date(quote.expiresAt).toLocaleTimeString('en-US', {
-                      timeZone: zone,
-                      timeZoneName: 'short',
-                    })}
-                  </p>
-                  {isExpired ? (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        send({
-                          action: 'quote_room',
-                          offerId: desk.offers.find(
-                            (o) => o.room.id === quote.room.id,
-                          )?.id,
-                        })
-                      }
-                    >
-                      Refresh quote
-                    </Button>
-                  ) : (
-                    <Button
-                      disabled={
-                        busy || unavailable || reply?.status === 'sold_out'
-                      }
-                      onClick={() =>
-                        confirm({
-                          quoteId: quote.id,
-                          confirmationId: quote.confirmationId,
-                        })
-                      }
-                    >
-                      Confirm Sandbox reservation
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="hotel-offers">
-              {desk.offers.map((offer) => (
-                <article key={offer.id}>
-                  <h3>{offer.room.name}</h3>
-                  <p>
-                    {offer.room.bedding} · Up to {offer.room.maxGuests} guests
-                    <br />
-                    Floor {offer.room.floor} · {offer.room.elevatorPosition}
-                    <br />
-                    Accessibility features unverified
-                  </p>
-                  <strong>
-                    {money(offer.room.nightlyRateUsd * 100)} / night
-                  </strong>
-                  <Button
-                    variant="outline"
-                    disabled={busy || unavailable}
-                    onClick={() =>
-                      send({ action: 'quote_room', offerId: offer.id })
-                    }
-                  >
-                    Review quote
-                  </Button>
-                </article>
-              ))}
-            </div>
-          )}
-          <div className="hotel-actions">
+      ) : desk?.pendingChange ? (
+        <div className="hotel-actions">
+          {desk.pendingChange.choices?.map((date) => (
             <Button
+              key={date}
               variant="outline"
               disabled={busy}
               onClick={() =>
-                send(
-                  historicalReceipt
-                    ? { action: 'view_stay' }
-                    : { action: 'edit_stay', revision: desk.revision },
-                )
+                send({
+                  action: 'revise_stay',
+                  revision: desk.revision,
+                  field: desk.pendingChange!.field,
+                  value: date,
+                })
               }
             >
-              {historicalReceipt
-                ? 'Return to current stay'
-                : desk.reference
-                  ? 'Plan another stay'
-                  : 'Edit stay'}
+              {date}
             </Button>
-            {!desk.reference && <Button variant="ghost" disabled={busy}
-              onClick={() => send({action:'discard_stay',revision:desk.revision})}>Discard stay</Button>}
-            {unavailable && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => send({ action: 'view_stay' })}
-              >
-                Retry lookup
-              </Button>
-            )}
-          </div>
-        </>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send({
-              action: 'find_rooms',
-              ...form,
-              party: form.guests
-                .map((p) => p.adults + '+' + p.children)
-                .join(','),
-            });
-          }}
-        >
-          <div className="hotel-fields">
-            <label>
-              Check-in
-              <input
-                type="date"
-                required
-                min={dates[0]}
-                max={dates[27]}
-                value={form.checkIn}
-                onChange={(e) => setForm({ ...form, checkIn: e.target.value })}
-              />
-            </label>
-            <label>
-              Checkout
-              <input
-                type="date"
-                required
-                min={form.checkIn}
-                max={dates[28]}
-                value={form.checkOut}
-                onChange={(e) => setForm({ ...form, checkOut: e.target.value })}
-              />
-            </label>
-            <label>
-              Rooms
-              <select
-                value={form.guests.length}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    guests: Array.from(
-                      { length: Number(e.target.value) },
-                      (_, i) => form.guests[i] || { adults: 1, children: 0 },
-                    ),
-                  })
-                }
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Room preference
-              <select
-                value={form.preference}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    preference: e.target.value as Stay['preference'],
-                  })
-                }
-              >
-                {preferences.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {form.guests.map((party, i) => (
-            <fieldset key={i}>
-              <legend>Room {i + 1}</legend>
-              <div className="hotel-fields">
-                {(['adults', 'children'] as const).map((key) => (
-                  <label key={key}>
-                    {key === 'adults'
-                      ? 'Adults'
-                      : 'Children, including infants'}
-                    <select
-                      value={party[key]}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          guests: form.guests.map((p, j) =>
-                            j === i
-                              ? { ...p, [key]: Number(e.target.value) }
-                              : p,
-                          ),
-                        })
-                      }
-                    >
-                      {(key === 'adults' ? [1, 2, 3, 4] : [0, 1, 2, 3]).map(
-                        (n) => (
-                          <option key={n}>{n}</option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
           ))}
-          <Button type="submit" disabled={busy}>
-            Find rooms
-          </Button>
-        </form>
+        </div>
+      ) : quote && desk ? (
+        <div className="hotel-quote">
+          <RoomPhoto room={quote.room} />
+          <h3>{quote.room.name}</h3>
+          <p>
+            {quote.room.bedding} · Floor {quote.room.floor} · {quote.room.elevatorPosition}
+          </p>
+          <p>
+            {stayDates(desk.stay)} · Boston time
+            <br />
+            {guestLabel(desk.stay)}
+          </p>
+          <dl>
+            <dt>Per room, per night</dt>
+            <dd>{money(quote.room.nightlyRateUsd * 100)}</dd>
+            <dt>Room subtotal</dt>
+            <dd>{money(quote.subtotalCents)}</dd>
+            <dt>Tax (10%)</dt>
+            <dd>{money(quote.taxCents)}</dd>
+            <dt>
+              <strong>Total USD</strong>
+            </dt>
+            <dd>
+              <strong>{money(quote.totalCents)}</strong>
+            </dd>
+          </dl>
+          {receipt && <ReservationReference key={receipt} value={receipt} />}
+          <p>Check-in from 3 PM · Checkout by noon. Breakfast is extra. {terms}</p>
+          {!receipt && (
+            <QuoteActions
+              key={quote.id}
+              quote={quote}
+              busy={busy || unavailable || reply?.status === 'sold_out'}
+              onRefresh={() =>
+                send({
+                  action: 'quote_room',
+                  offerId: desk.offers.find((o) => o.room.id === quote.room.id)?.id,
+                })
+              }
+              onConfirm={() => confirm({ quoteId: quote.id, confirmationId: quote.confirmationId })}
+            />
+          )}
+        </div>
+      ) : (
+        <>
+          {desk && (
+            <p>
+              {stayDates(desk.stay)} · {guestLabel(desk.stay)}
+            </p>
+          )}
+          <div className="hotel-offers">
+            {(desk ? desk.offers.map((offer) => offer.room) : rooms).map((room) => (
+              <article key={room.id}>
+                <RoomPhoto room={room} />
+                <div className="hotel-room-body">
+                  <h3>{room.name}</h3>
+                  <p>
+                    <BedDouble /> {room.bedding}{' '}
+                    <span className="hotel-capacity">
+                      <Users /> Up to {room.maxGuests}
+                    </span>
+                  </p>
+                  <p>
+                    <Hotel /> Floor {room.floor} · {room.elevatorPosition}
+                  </p>
+                  <div className="hotel-rate">
+                    <span>
+                      <strong>{money(room.nightlyRateUsd * 100).replace('.00', '')}</strong> / night
+                    </span>
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        const offer = desk?.offers.find((item) => item.room.id === room.id);
+                        if (offer) void send({ action: 'quote_room', offerId: offer.id });
+                        else search(form, room);
+                      }}
+                    >
+                      Review quote <ArrowRight />
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className="hotel-disclosure">
+            Sandbox rates in USD · Accessibility features unverified · No real room or payment
+          </p>
+        </>
       )}
-      {!attempt && (
-        <details className="hotel-lookup">
-          <summary>Look up a reservation</summary>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send({
-                action: 'get_reservation',
-                reference: reference.trim(),
-              });
-            }}
+      {!attempt && desk && (
+        <div className="hotel-actions">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              send(
+                historicalReceipt
+                  ? { action: 'view_stay' }
+                  : { action: 'edit_stay', revision: desk.revision },
+              )
+            }
           >
-            <label>
-              Sandbox reference
-              <input
-                value={reference}
-                required
-                maxLength={100}
-                onChange={(e) => setReference(e.target.value)}
-                placeholder="SB-…"
-              />
-            </label>
-            <Button variant="outline" type="submit" disabled={busy}>
-              Look up
+            {historicalReceipt
+              ? 'Return to current stay'
+              : desk.reference
+                ? 'Plan another stay'
+                : 'Edit stay'}
+          </Button>
+          {!desk.reference && (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => send({ action: 'discard_stay', revision: desk.revision })}
+            >
+              Discard stay
             </Button>
-          </form>
-        </details>
+          )}
+          {unavailable && (
+            <Button variant="outline" disabled={busy} onClick={() => send({ action: 'view_stay' })}>
+              Retry lookup
+            </Button>
+          )}
+        </div>
       )}
-      </section>
-    </details>
+    </section>
   );
 }

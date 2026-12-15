@@ -1,69 +1,72 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
-import { Pause, Play } from 'lucide-react';
+import { MessageSquare, Pause, Play, ReceiptText } from 'lucide-react';
 import { AgentSignal } from './AgentSignal';
 import { Button } from './ui/button';
 import { SIGNAL_COPY, type AgentSignalSnapshot } from '@/lib/agent-signal';
-import type { InspectionSnapshot } from '@/lib/inspection';
 import type { ScenarioPresentation } from '@/lib/presentation';
+
+// Initialize stay dates in the Boston time zone when the browser opens the page.
+const HotelBooking = dynamic(() => import('./HotelBooking').then((module) => module.HotelBooking), {
+  ssr: false,
+});
 
 export function ConversationWorkspace({
   children,
   activity,
   scenario,
-  inspection,
+  active,
+  ended,
 }: {
   children: ReactNode;
   activity: AgentSignalSnapshot;
   scenario: ScenarioPresentation;
-  inspection: InspectionSnapshot;
+  active: boolean;
+  ended: boolean;
 }) {
   const [paused, setPaused] = useState(false);
-  const ready =
-    inspection.lifecycle === 'ready' ||
-    inspection.lifecycle === 'starting' ||
-    inspection.lifecycle === 'error';
-  const copy = SIGNAL_COPY[activity.state];
-  const muted = inspection.lifecycle === 'live' && inspection.microphoneState === 'muted';
-  const description = muted
-    ? activity.state === 'speaking'
-      ? 'Unmute to interrupt or reply.'
-      : 'Unmute when you’re ready to speak.'
-    : activity.state === 'error'
-      ? 'Open Inspector for details.'
-      : '';
+  const [showStay, setShowStay] = useState(false);
+  const [stayLabel, setStayLabel] = useState('Rooms');
+  const split = active || ended;
   return (
     <main id="main-content" className="demo-content-area" tabIndex={-1}>
       <div
-        className={`demo-workspace ${ready ? 'demo-workspace-ready' : 'demo-workspace-session'}`}
+        className={split ? 'hotel-layout hotel-split' : 'hotel-layout'}
+        data-show-stay={showStay}
       >
-        <div className="demo-main-content">{children}</div>
-        <aside className="demo-sidebar" aria-label={`${scenario.name} activity`}>
-          <section className="demo-agent" aria-label="Agent activity">
-            <div className="demo-agent-control">
+        {split && (
+          <div className="hotel-tabs" role="group" aria-label="Hotel views">
+            <Button variant="ghost" aria-pressed={!showStay} onClick={() => setShowStay(false)}>
+              <MessageSquare />
+              Conversation
+            </Button>
+            <Button variant="ghost" aria-pressed={showStay} onClick={() => setShowStay(true)}>
+              <ReceiptText />
+              {stayLabel}
+            </Button>
+          </div>
+        )}
+        <div className="hotel-conversation">
+          {active && (
+            <section className="hotel-signal" aria-label={scenario.name + ' activity'}>
+              <span role="status">{SIGNAL_COPY[activity.state].title}</span>
+              <AgentSignal activity={activity} paused={paused} />
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={
-                  paused ? 'Resume Agent animation' : 'Pause Agent animation'
-                }
+                aria-label={paused ? 'Resume Agent animation' : 'Pause Agent animation'}
                 aria-pressed={paused}
-                onClick={() => setPaused((value) => !value)}
+                onClick={() => setPaused(!paused)}
               >
                 {paused ? <Play /> : <Pause />}
               </Button>
-            </div>
-            <AgentSignal activity={activity} paused={paused} />
-            <div
-              className={`demo-agent-copy ${activity.state === 'idle' ? 'sr-only' : ''}`}
-              role="status"
-            >
-              <h2>{copy.title}</h2>
-              {description ? <p>{description}</p> : null}
-            </div>
-          </section>
-        </aside>
+            </section>
+          )}
+          {children}
+        </div>
+        <HotelBooking voiceActive={active} onLabelChange={setStayLabel} />
       </div>
     </main>
   );

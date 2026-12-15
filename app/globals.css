@@ -8,6 +8,7 @@
 @import '../ui/styles.css';
 @import '../styles/feedback.css';
 @import '../styles/agent-ui-alignment.css';
+@import '../styles/hotel.css';
 @source "../node_modules/agora-agent-uikit/dist";
 
 :root {

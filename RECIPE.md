@@ -6,6 +6,8 @@ Check every occupied night at the fictional Boston hotel, review an itemized ten
 
 ## 2. Try the Demo
 
+Select **Review quote** on a room card to check the selected dates and party against Sandbox inventory. Use **Find a reservation** to retrieve a saved receipt in this browser.
+
 Run the app using [local setup](README.md#run-it). Choose `Talk to hotel reception`, allow microphone access and try:
 
 - What time is check-in and breakfast?
