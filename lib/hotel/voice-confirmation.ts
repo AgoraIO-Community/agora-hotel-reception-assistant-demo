@@ -43,7 +43,7 @@ export async function confirmSpokenBooking(owner: string, token: string, history
     const agentId = String(rows[0].agent);
     const proof = consentFromHistory(await historyFor(agentId), agentId, desk);
     if (!proof) {
-      const instruction = desk.quote.voiceCode ? 'To book this quote, say “Book ' + desk.quote.voiceCode.split('').join(' ') + '”.' :
+      const instruction = desk.quote.voiceCode ? 'You can use the Confirm button on the quote card or say “Book ' + desk.quote.voiceCode.split('').join(' ') + '”.' :
         'Please confirm on the current quote card.';
       return result('clarification',instruction,desk);
     }

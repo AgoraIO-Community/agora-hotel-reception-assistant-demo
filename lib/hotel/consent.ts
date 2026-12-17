@@ -1,4 +1,4 @@
-import { money, type Desk, type Stay } from './model';
+import { money, type Desk, type HotelResult, type Stay } from './model';
 
 const spokenDate = new Intl.DateTimeFormat('en-US', {month:'long',day:'numeric',year:'numeric',timeZone:'UTC'});
 export function bookingQuestion(stay: Stay, roomName: string, totalCents: number) {
@@ -11,10 +11,6 @@ type VoiceTurn = { id: string; at: number };
 export type BookingConsent =
   | { method: 'button' }
   | { method: 'voice'; session: string; quoteId: string; review: VoiceTurn; answer: VoiceTurn & {text:string} };
-
-function words(text: string) {
-  return text.toLowerCase().replace(/[.,?!]/g, '').trim().replace(/\s+/g, ' ');
-}
 
 function expresslyBooks(answer: string) {
   return /^(?:yes )?(?:please )?book (?:this|the) (?:stay|room|reservation)(?: please)?$/.test(answer);
@@ -41,36 +37,71 @@ export type HistoryMessage = {
   role?: string; content?: string; speech_start_ms?: number; speech_end_ms?: number;
 };
 
-function spokenWords(text: string) {
-  const digits = ['zero','one','two','three','four','five','six','seven','eight','nine'];
-  return words(text).replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g,
-    word => String(digits.indexOf(word))).replace(/(\d)\s+(?=\d)/g,'$1');
+function completedSpeech(message: HistoryMessage | undefined, earliest: number): message is Required<HistoryMessage> {
+  return !!message?.role && !!message.content && !!message.speech_start_ms && !!message.speech_end_ms &&
+    message.speech_start_ms >= earliest && message.speech_end_ms >= message.speech_start_ms;
 }
 
-// Use only consecutive, completed turns read from the running session by the server.
+function spokenWords(text: string) {
+  const digits = ['zero','one','two','three','four','five','six','seven','eight','nine'];
+  return text.toLowerCase().replace(/[.,?!\s]+/g, ' ').trim()
+    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g,
+      word => String(digits.indexOf(word)))
+    .replace(/(\d)\s+(?=\d)/g,'$1');
+}
+
+function mentionsCode(content: string, code: string) {
+  return spokenWords(content).split(/[^a-z0-9]+/).includes(code);
+}
+
+function isQuoteClarification(message: HistoryMessage | undefined, quoteId: string) {
+  if (message?.role !== 'tool' || !message.content) return false;
+  try {
+    const result: HotelResult = JSON.parse(message.content);
+    return result?.status === 'clarification' && result.desk?.quote?.id === quoteId;
+  } catch {
+    return false;
+  }
+}
+
+// Only the latest completed guest reply in the bound call can authorize a booking.
 export function consentFromHistory(history: HistoryMessage[], session: string, desk: Desk): BookingConsent | undefined {
   const quote = desk.quote;
   if (!quote?.reviewQuestion || !quote.voiceCode || desk.reference) return;
   const index = history.findLastIndex(m => m.role === 'user');
   if (index < 1) return;
-  const user = history[index], agent = history[index-1];
-  if (agent.role !== 'assistant' || !agent.content || !user.content ||
-      !agent.speech_start_ms || !agent.speech_end_ms || !user.speech_start_ms || !user.speech_end_ms ||
-      agent.speech_start_ms < desk.updatedAt || user.speech_start_ms < agent.speech_start_ms ||
-      user.speech_end_ms < user.speech_start_ms) return;
-  const answer = spokenWords(user.content);
-  const codeCommand = 'book ' + quote.voiceCode;
-  const question = spokenWords(agent.content);
-  const marker = 'confirm booking ' + quote.voiceCode;
-  const finalQuestion = agent.content.trim().split(/[.!?]/).filter(part => part.trim()).at(-1) ?? '';
-  const finishedQuestion = user.speech_start_ms >= agent.speech_end_ms && spokenWords(finalQuestion) === marker;
-  const mentionsReference = question.split(/[^a-z0-9]+/).includes(quote.voiceCode);
-  // A direct, quote-specific instruction may interrupt playback. A plain "yes" must follow the question.
-  if (!(mentionsReference && (answer === codeCommand || expresslyBooks(answer))) &&
-      !(finishedQuestion && /^(yes|yes please)$/.test(answer))) return;
+  const user = history[index];
+  const agent = history[index - 1];
+  if (agent.role !== 'assistant' || !completedSpeech(agent, desk.updatedAt) ||
+      !completedSpeech(user, agent.speech_start_ms)) return;
+
+  const reply = spokenWords(user.content);
+  // ASR may merge acknowledgments with the command. Match the entire reply so
+  // a negation, extra digits or a correction cannot authorize a booking.
+  const command = /^(?:(?:ok|okay|so|yes|please) )*(book \d{4})(?: please)?$/.exec(reply)?.[1];
+  const interrupted = user.speech_start_ms < agent.speech_end_ms;
+  let reviewAt = agent.speech_start_ms;
+  if (/^yes( please)?$/.test(reply)) {
+    const last = agent.content.split(/[.!?]/).findLast(part => part.trim());
+    if (interrupted || !last) return;
+    const question = spokenWords(last).replace(/^would you like to /, '');
+    if (question !== 'confirm booking ' + quote.voiceCode) return;
+  } else {
+    const matchesCode = command === 'book ' + quote.voiceCode;
+    if (!matchesCode && !expresslyBooks(reply)) return;
+    if (!mentionsCode(agent.content, quote.voiceCode)) {
+      // Playback history stops where the guest interrupted the retry. Require
+      // the same quote's clarification and the preceding spoken code as proof.
+      if (!matchesCode || !interrupted || !isQuoteClarification(history[index - 2], quote.id)) return;
+      const prior = history.slice(0, index - 2).findLast(m => m.role === 'assistant' && m.content);
+      if (!completedSpeech(prior, desk.updatedAt) || prior.speech_end_ms > agent.speech_start_ms ||
+          !mentionsCode(prior.content, quote.voiceCode)) return;
+      reviewAt = prior.speech_start_ms;
+    }
+  }
   return {
-    method:'voice', session, quoteId:quote.id,
-    review:{id:'assistant-'+agent.speech_start_ms, at:agent.speech_start_ms},
-    answer:{id:'user-'+user.speech_start_ms, at:user.speech_end_ms, text:answer},
+    method: 'voice', session, quoteId: quote.id,
+    review: { id: 'assistant-' + reviewAt, at: reviewAt },
+    answer: { id: 'user-' + user.speech_start_ms, at: user.speech_end_ms, text: command ?? reply },
   };
 }

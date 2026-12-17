@@ -39,6 +39,8 @@ Check every occupied night at the fictional Boston hotel, review an itemized ten
 
 Searches use Boston-local nights from arrival up to checkout. Each room requires an adult and enough beds for its party. A quote holds no inventory. Confirmation conditionally inserts one receipt for that quote, and a SQLite trigger deducts its nights inside the same transaction. A repeated confirmation returns the original receipt. On an unknown commit result, look up the same confirmation before retrying. An unavailable lookup never establishes that a reservation is missing.
 
+The quote card shows prices, taxes, the expiry countdown and cancellation terms. Voice tools return the single question “Confirm booking XXXX?” for a current quote, including after a correction or recovery through `view_stay`. A failed voice confirmation offers the card button. The guest can also speak the command for that quote.
+
 ### Booking transitions
 
 | Current state | Guest action | Server result and next step |
@@ -50,7 +52,7 @@ Searches use Boston-local nights from arrival up to checkout. Each room requires
 | Unknown confirmation outcome | Check the same confirmation ID | Return the saved receipt or a known absence. Retry the same confirmation only after lookup. A storage failure leaves the outcome unknown. |
 | Saved | Read the reference, or start another stay | The receipt remains guest-scoped. Draft edits and abandonment cannot change the saved reservation. |
 
-A model request alone cannot submit a reservation. Each invite binds a short-lived signed tool credential to its guest and Agora agent ID. Only a confirmation request reads that running session’s history. The server verifies a completed guest turn against the current quote, issue time and four-digit reference. A standalone yes requires a completed quote-specific booking question. A direct instruction after the reference was read can interrupt playback. A missing or ambiguous approval returns the quote-specific spoken command or the confirmation button. The receipt records the source turn identifiers and the guest’s confirmation.
+A model request alone cannot submit a reservation. Each invite binds a short-lived signed tool credential to its guest and Agora agent ID. Only a confirmation request reads that running session’s history. The server verifies a completed guest turn against the current quote, issue time and four-digit reference. A standalone yes requires a completed quote-specific booking question. An explicit “Book” command with the current code can follow a short acknowledgment. If the guest interrupts a retry before the code is repeated, the server requires a clarification for the same quote and checks the preceding spoken reference. A missing or ambiguous approval returns the quote-specific spoken command or the confirmation button. The receipt records the turn that included the code and the guest’s confirmation.
 
 ### Basic conversation checks
 

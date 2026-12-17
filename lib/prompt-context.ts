@@ -12,13 +12,20 @@ export const CONVERSATION_RULES = [
 
 export const CONVERSATION_BOUNDARY = 'Use the server result for Sandbox availability, quotes and saved reservations. An interrupted confirmation requires lookup. A spoken recap is never proof that a reservation was saved.';
 
-export function getConversationContext(timeZone: string, now = new Date()): string {
+export function getConversationContext(timeZone: string, now = new Date(), useDateTool = false): string {
   const localDate = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(now);
   const offset = new Intl.DateTimeFormat('en-US', {
     timeZone, timeZoneName: 'longOffset',
   }).formatToParts(now).find((part) => part.type === 'timeZoneName')!.value.replace('GMT', 'UTC');
+  const context = [
+    '# Date context',
+    'Business time zone: ' + timeZone + '. Current local date: ' + localDate + '. Current UTC offset: ' + offset + '.',
+  ];
+  if (useDateTool) {
+    return [...context, 'Call resolve_stay_date with the original weekday before giving any dates. Wait for the guest to choose between the returned options.'].join('\n');
+  }
   const [year, month, day] = localDate.split('-').map(Number);
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
   const calendar = Array.from({ length: 28 }, (_, index) => {
@@ -26,8 +33,7 @@ export function getConversationContext(timeZone: string, now = new Date()): stri
     return date.toISOString().slice(0, 10) + ' ' + weekday.format(date);
   });
   return [
-    '# Date context',
-    'Business time zone: ' + timeZone + '. Current local date: ' + localDate + '. Current UTC offset: ' + offset + '.',
+    ...context,
     'Reference calendar (dates, not availability): ' + calendar.join('; '),
     'Use this supplied date instead of guessing today or asking the caller for information already supplied. If a relative date such as next Friday is ambiguous, confirm the exact date once. Use the caller\'s stated time zone when it differs, and ask which local time they mean only when necessary. A calendar date does not establish opening hours, a free slot, a flight or room availability.',
   ].join('\n');

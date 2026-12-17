@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
       // VAD controls how the agent detects the start and end of a user's turn.
       turnDetection: {
         config: {
-          speech_threshold: 0.5,
+          speech_threshold: 0.55,
           start_of_speech: {
             mode: 'vad',
             vad_config: {
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
           end_of_speech: {
             mode: 'vad',
             vad_config: {
-              silence_duration_ms: 480, // ms of silence before turn ends
+              silence_duration_ms: 800, // Allow short pauses within dates and booking codes.
             },
           },
         },
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
           tools: scenarioTools.length > 0 ? scenarioTools : undefined,
           params: {
             max_tokens: 1024,
-            temperature: 0.7,
+            temperature: 0.2,
             top_p: 0.95,
           },
         }),

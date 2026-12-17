@@ -95,6 +95,7 @@ async function main() {
     const review = async (call:ReturnType<typeof session>, offerId:string) => {
       const reply = await call({action:'quote_room',offerId},true);
       assert.equal(reply.status,'quoted');
+      assert.equal(reply.summary, 'Confirm booking ' + reply.desk!.quote!.voiceCode + '?');
       return reply.desk!;
     };
     const submit = (desk:Desk) => ({action:'reserve_room', confirmed:true, quoteId:desk.quote!.id, confirmationId:desk.quote!.confirmationId});
@@ -112,9 +113,18 @@ async function main() {
     const corrected=await a({...change,revision:pending.desk!.revision,field:'checkIn',value:dates[2],previousChange:'replace'},true);
     assert.equal(corrected.status,'quoted');
     const current=corrected.desk!;
+    const currentQuestion = 'Confirm booking ' + current.quote!.voiceCode + '?';
+    assert.equal(corrected.summary, currentQuestion);
+    assert.equal(current.quote!.reviewQuestion, currentQuestion);
+    assert.equal((await a({action:'view_stay'}, true)).summary, currentQuestion);
+    const browserQuote = await a({action:'view_stay'});
+    assert.match(browserQuote.summary, /expires at .*does not support cancellation/);
+    assert.equal(browserQuote.desk?.quote?.id, current.quote!.id);
     assert.deepEqual(current.stay,{...original.stay,checkIn:dates[2]});
     assert.equal(current.quote!.room.id,'family-suite');
-    assert.equal(current.quote!.totalCents,82170); // $249 × 3 nights, plus tax
+    assert.equal(browserQuote.desk!.quote!.totalCents, 82170);
+    assert.equal('totalCents' in current.quote!, false);
+    assert.ok('total' in current.quote! && current.quote!.total === '$821.70');
     assert.equal((await a({...change,value:dates[3]},true)).status,'changed');
     assert.equal((await a(submit(current),true)).status,'unauthorized');
     assert.equal((await b(submit(current))).status,'changed');
@@ -126,6 +136,10 @@ async function main() {
     });
     const reviewTurn=turn('assistant','Confirm booking '+code+'?');
     const yes=turn('user','Yes, please.',2);
+    assert.ok(consentFromHistory([reviewTurn, yes], 'agent-one', current));
+    const polite = turn('assistant', 'Would you like to confirm booking ' + code + '?');
+    assert.ok(consentFromHistory([polite, yes], 'agent-one', current));
+    assert.equal(consentFromHistory([turn('assistant', 'Confirm booking ' + code + ' or change dates?'), yes], 'agent-one', current), undefined);
     for(const history of [
       [turn('assistant','Two adults?'),yes], [reviewTurn,turn('user','Yes, two people. How much?',2)],
       [reviewTurn,turn('user','Do not book '+code,2)], [reviewTurn,turn('user','Book 0000',2)],
@@ -135,8 +149,27 @@ async function main() {
     const playing = {...reviewTurn, speech_end_ms:at+8};
     assert.equal(consentFromHistory([playing,yes],'agent-one',current),undefined);
     const digits=['zero','one','two','three','four','five','six','seven','eight','nine'];
-    const spokenCode='Book '+[...code].map(c=>digits[Number(c)]).join(' ');
+    const spokenDigits = [...code].map(c => digits[Number(c)]).join(' ');
+    const spokenCode = 'Book ' + spokenDigits;
     assert.ok(consentFromHistory([playing,turn('user',spokenCode,2)],'agent-one',current));
+    // The history API can merge short acknowledgments and the command into one guest turn.
+    for (const text of [
+      'Okay. So okay. ' + spokenCode + '.',
+      'Okay. Book. ' + spokenDigits + '.',
+      'Book ' + code.split('').join(' '),
+      'Okay. ' + spokenCode + '.',
+      'OK, please book ' + code + '.',
+    ]) {
+      const proof = consentFromHistory([playing, turn('user', text, 2)], 'agent-one', current);
+      assert.ok(proof?.method === 'voice', text);
+      assert.equal(proof.answer.text, 'book ' + code);
+    }
+    for (const text of [
+      'Okay.', 'Okay. ' + code, 'Okay. Book 0000.', 'Okay, do not book ' + code,
+      spokenCode + ' but wait.', 'Did you say ' + spokenCode + '?', 'Two ' + spokenDigits,
+    ]) {
+      assert.equal(consentFromHistory([reviewTurn, turn('user', text, 2)], 'agent-one', current), undefined, text);
+    }
     const indirect=turn('assistant','For this quote, say Book '+code+'. Can I help with anything else?');
     assert.equal(consentFromHistory([indirect,yes],'agent-one',current),undefined);
     assert.ok(consentFromHistory([indirect,turn('user','Yes. Please book this stay.',2)],'agent-one',current));
@@ -146,9 +179,32 @@ async function main() {
     assert.equal((await confirmSpokenBooking(a.owner,b.agent,async()=>{throw Error('Unbound call');})).status,'unavailable');
     assert.equal((await confirmSpokenBooking(a.owner,a.agent,async()=>{throw Error('Provider offline');})).status,'unavailable');
     assert.equal(await count(),0);
-    const evidence=[reviewTurn,turn('user','Book '+code.split('').join(' '),2)];
-    const proof=consentFromHistory(evidence,'agent-one',current)!;
-    assert.equal(proof.method,'voice');
+    // The guest interrupts the retry before the assistant can repeat the digits.
+    const clarification = await confirmSpokenBooking(a.owner, a.agent, async () => [
+      reviewTurn, turn('user', code, 2),
+    ]);
+    assert.equal(clarification.status, 'clarification');
+    assert.match(clarification.summary, /Confirm button on the quote card/);
+    const prompt = turn('assistant', 'Please say Book ' + code.split('').join(' ') + '.');
+    const retry = { ...turn('assistant', 'To confirm your booking', 4), speech_end_ms: at + 7 };
+    const command = turn('user', spokenCode, 6);
+    const tool = { role: 'tool', content: JSON.stringify(clarification) };
+    const previousTurns = [prompt, turn('user', code, 2), { role: 'assistant' }];
+    const prior = [...previousTurns, tool];
+    const evidence = [...prior, retry, command];
+    for (const history of [
+      [retry, command],
+      [tool, retry, command],
+      [{ ...prompt, speech_start_ms: at - 1 }, ...evidence.slice(1)],
+      [...prior, retry, turn('user', 'Yes, please.', 6)],
+      [...prior, retry, turn('user', 'Please book this stay.', 6)],
+      [...prior, retry, turn('user', 'Book 0000.', 6)],
+      [...prior, retry, turn('user', spokenCode, 8)],
+      [...previousTurns, { role: 'tool', content: 'invalid' }, retry, command],
+      [...previousTurns, { role: 'tool', content: JSON.stringify({ ...clarification, desk: original }) }, retry, command],
+    ]) assert.equal(consentFromHistory(history, 'agent-one', current), undefined);
+    const proof = consentFromHistory(evidence, 'agent-one', current);
+    assert.ok(proof?.method === 'voice');
     assert.equal((await a({...submit(current),consent:proof})).status,'unauthorized');
     assert.equal(await count(),0);
     const receipt=await confirmSpokenBooking(a.owner,a.agent,async(id)=>{assert.equal(id,'agent-one');return evidence;});
@@ -157,7 +213,7 @@ async function main() {
     assert.equal((await confirmSpokenBooking(a.owner,a.agent,async()=>evidence)).desk?.reference,ref);
     assert.equal((await a({action:'discard_stay',confirmationId:current.quote!.confirmationId})).desk?.reference,ref);
     const audit=(await db.execute({sql:"SELECT json_extract(data,'$.consent.review.id') review, json_extract(data,'$.consent.answer.id') answer FROM reservations WHERE reference=?",args:[ref]})).rows[0];
-    assert.equal(audit.review,'assistant-'+at);assert.equal(audit.answer,'user-'+(at+2));
+    assert.equal(audit.review,'assistant-'+at);assert.equal(audit.answer,'user-'+(at+6));
     assert.equal((await a({action:'get_reservation',reference:ref},true)).desk?.reference,ref);
     assert.equal((await b({action:'get_reservation',reference:ref},true)).status,'not_found');
     assert.equal(await count(),1);

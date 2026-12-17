@@ -46,12 +46,12 @@ export function getScenarioTools(delivery?: {
   return [
     tool(
       'resolve_stay_date',
-      'Look up one standalone date or arrival weekday. For a stay range or checkout relative to arrival, use find_rooms or revise_stay and read the returned stay. Read the returned summary. For a correction, confirm which stay date the guest means. Ask the returned clarification once. For a first/second choice, pass the corresponding ISO date from choices.',
+      'Required before suggesting a date for a bare weekday, including a weekday with a length of stay. Copy the original date phrase. Ask the returned clarification verbatim and wait for a selection. For a first/second choice, use the corresponding ISO date from choices.',
       { expression: text('Copy the date phrase the guest actually said, including both weekday and date if supplied. Examples: Saturday, next Monday, Monday December 11, 2026-12-14.') },
     ),
     tool(
       'find_rooms',
-      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers.',
+      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers. Only sold_out establishes a sellout. On an error or missing result, say you could not check availability.',
       {
         checkIn: text('Guest’s check-in date phrase. Preserve their weekday and any explicit date together.'),
         checkOut: text('Exclusive checkout: copy the stated date, weekday, or length such as "2 nights". Use a date from context if the guest confirmed the week. Otherwise ask which occurrence the guest means. Never calculate checkout yourself.'),
@@ -75,11 +75,11 @@ export function getScenarioTools(delivery?: {
     ),
     tool(
       'quote_room',
-      'Request the current itemized quote for a returned offer.',
+      'Request a quote for a returned offer. On quoted, speak only the exact summary through its final question.',
       { offerId: text('Exact desk.offers[].id') },
     ),
     tool('confirm_spoken_booking', 'When the guest accepts a reviewed quote or speaks its booking command, request verification of the real guest reply. Only saved means booked. For clarification, speak the returned instruction and wait.', {}),
-    tool('view_stay', 'Read this guest’s current draft, quote or receipt after a correction, conflict or reconnect.', {}),
+    tool('view_stay', 'Required after a complaint or unclear reply. Recover the current stay after corrections, conflicts or reconnects. If quoted, ask the exact summary as the only question. If saved, read back the receipt.', {}),
     tool('discard_stay', 'Abandon the current unsaved draft at the guest’s request. A saved reservation remains retrievable.',
       {revision:text('Exact current desk.revision')}),
     tool(
