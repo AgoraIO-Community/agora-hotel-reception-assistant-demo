@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@libsql/client';
+import { GET as startGuest } from '../app/api/hotel/session/route';
 import { NextRequest } from 'next/server';
 import { setupHotelDatabase } from '../lib/hotel/database';
 import { guest, cookieName, ticket, agentGuest } from '../lib/hotel/access';
@@ -262,6 +263,13 @@ async function main() {
       'pending',
     );
     process.env.HOTEL_SESSION_SECRET = 'fixture-secret';
+    const sessionUrl = 'https://example.test/api/hotel/session';
+    const standalone = await startGuest(new NextRequest(sessionUrl));
+    assert.match(standalone.headers.get('set-cookie')!, /SameSite=Strict/i);
+    const framed = await startGuest(new NextRequest(sessionUrl, { headers: { 'x-recipe-frame': '1' } }));
+    for (const flag of ['Partitioned', 'HttpOnly', 'Secure', 'SameSite=None']) {
+      assert.match(framed.headers.get('set-cookie')!, new RegExp(flag, 'i'));
+    }
     const browser = ticket('guest');
     const request = new NextRequest('http://localhost/api/hotel', {
       headers: { cookie: cookieName + '=' + browser },
