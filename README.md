@@ -101,7 +101,7 @@ Use SQLite locally. Vercel requires TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for 
 
 1. Click the button to clone this repository into your Git account and import it into Vercel.
 2. Select **Next.js** and Node.js 24.
-3. Add `NEXT_PUBLIC_AGORA_APP_ID` and `NEXT_AGORA_APP_CERTIFICATE` under **Environment Variables**, then deploy.
+3. Add `NEXT_PUBLIC_AGORA_APP_ID` and `NEXT_AGORA_APP_CERTIFICATE` under **Environment Variables**. Add both Turso values for shared reservations and check that the public tool origin is reachable before deploying.
 
 The maintained Community demo uses GitHub Actions for production deployment after verification. README/documentation-only updates do not deploy; application, asset, dependency and build configuration changes on `main` do. See [maintainer deployment setup](https://github.com/AgoraIO-Community/agora-hotel-reception-assistant-demo/blob/main/docs/npm-release.md#production-website-deployment-with-github-actions) for credentials, path filters and manual deployment. The production workflow runs only in the Community repository.
 
@@ -169,3 +169,17 @@ Licensed under the [MIT License](LICENSE). Retain the [third-party notices](THIR
 - **[Recipes](https://recipes.agora.io/):** Explore more Agora demos and integrations.
 - **[Docs](https://docs.agora.io/en/ai):** Learn how to build and extend voice agents.
 - **[Console](https://console.agora.io/):** Create projects and manage credentials and usage.
+
+## Start with Agora CLI
+
+With Node.js 24, pnpm 9.15.9 and the authenticated Agora CLI, choose an existing project with RTC, Signaling and Conversational AI enabled. Replace `PROJECT_NAME` with its name.
+
+```sh
+agora init my-app --recipe agora-hotel-reception-assistant-demo --project "PROJECT_NAME"
+cd my-app
+pnpm install --frozen-lockfile
+```
+
+Keep the CLI-generated `.env.local`. Use SQLite locally and point `HOTEL_TOOL_ORIGIN` at your public HTTPS app origin for voice reservations. A signed browser session scopes each simulated stay. Run `pnpm run dev` and open http://localhost:3000.
+
+For an embedded preview, append `?embed=true` and delegate microphone access with `allow="microphone"` on an HTTPS iframe. Start voice explicitly. End the session before leaving. If microphone permissions or storage are blocked, open the demo in a new tab.
