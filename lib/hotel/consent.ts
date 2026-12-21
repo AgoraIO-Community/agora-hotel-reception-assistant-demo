@@ -16,6 +16,10 @@ function expresslyBooks(answer: string) {
   return /^(?:yes )?(?:please )?book (?:this|the) (?:stay|room|reservation)(?: please)?$/.test(answer);
 }
 
+function expresslyConfirms(answer: string) {
+  return /^(?:yes )?i confirm(?: (?:this|the) (?:booking|reservation|stay))?(?: please)?$/.test(answer);
+}
+
 function isTurn(value: unknown): value is VoiceTurn {
   if (!value || typeof value !== 'object') return false;
   const turn = value as Partial<VoiceTurn>;
@@ -30,7 +34,7 @@ export function validConsent(value: unknown): value is BookingConsent {
   if (proof.method !== 'voice' || typeof proof.session !== 'string' || !proof.session || proof.session.length > 120 ||
       typeof proof.quoteId !== 'string' || !isTurn(proof.review) || !isTurn(proof.answer) || typeof proof.answer.text !== 'string') return false;
   return proof.review.id !== proof.answer.id && proof.review.at <= proof.answer.at &&
-    (expresslyBooks(proof.answer.text) || /^(yes|yes please|book \d{4})$/.test(proof.answer.text));
+    (expresslyBooks(proof.answer.text) || expresslyConfirms(proof.answer.text) || /^(yes|yes please|book \d{4})$/.test(proof.answer.text));
 }
 
 export type HistoryMessage = {
@@ -42,16 +46,52 @@ function completedSpeech(message: HistoryMessage | undefined, earliest: number):
     message.speech_start_ms >= earliest && message.speech_end_ms >= message.speech_start_ms;
 }
 
+function normaliseSpeech(text: string) {
+  return text.toLowerCase().replace(/[.,?!\s]+/g, ' ').trim();
+}
+
+function naturalNumberWords(value: number): string {
+  const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+  const underTwenty = [...ones, 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  if (!Number.isInteger(value) || value < 0 || value >= 10_000) return '';
+  if (value < 20) return underTwenty[value];
+  if (value < 100) return tens[Math.floor(value / 10)] + (value % 10 ? ' ' + ones[value % 10] : '');
+  if (value < 1000) return ones[Math.floor(value / 100)] + ' hundred' + (value % 100 ? ' ' + naturalNumberWords(value % 100) : '');
+  return naturalNumberWords(Math.floor(value / 1000)) + ' thousand' + (value % 1000 ? ' ' + naturalNumberWords(value % 1000) : '');
+}
+
+function naturalNumberForm(text: string) {
+  return normaliseSpeech(text).replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function spokenWords(text: string) {
   const digits = ['zero','one','two','three','four','five','six','seven','eight','nine'];
-  return text.toLowerCase().replace(/[.,?!\s]+/g, ' ').trim()
+  return normaliseSpeech(text)
     .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g,
       word => String(digits.indexOf(word)))
     .replace(/(\d)\s+(?=\d)/g,'$1');
 }
 
+function matchesSpokenCode(text: string, code: string) {
+  return spokenWords(text) === code || naturalNumberForm(text) === naturalNumberForm(naturalNumberWords(Number(code)));
+}
+
+function bookingCommand(text: string, code: string) {
+  const match = /^(?:(?:ok|okay|so|yes|please) )*book (.+?)(?: please)?$/.exec(normaliseSpeech(text));
+  return match && matchesSpokenCode(match[1], code) ? 'book ' + code : undefined;
+}
+
+function isCurrentBookingQuestion(text: string, code: string) {
+  const question = normaliseSpeech(text).replace(/^would you like to /, '');
+  const match = /^confirm booking (.+)$/.exec(question);
+  return !!match && matchesSpokenCode(match[1], code);
+}
+
 function mentionsCode(content: string, code: string) {
-  return spokenWords(content).split(/[^a-z0-9]+/).includes(code);
+  if (spokenWords(content).split(/[^a-z0-9]+/).includes(code)) return true;
+  const target = naturalNumberForm(naturalNumberWords(Number(code)));
+  return !!target && (' ' + naturalNumberForm(content) + ' ').includes(' ' + target + ' ');
 }
 
 function isQuoteClarification(message: HistoryMessage | undefined, quoteId: string) {
@@ -78,14 +118,13 @@ export function consentFromHistory(history: HistoryMessage[], session: string, d
   const reply = spokenWords(user.content);
   // ASR may merge acknowledgments with the command. Match the entire reply so
   // a negation, extra digits or a correction cannot authorize a booking.
-  const command = /^(?:(?:ok|okay|so|yes|please) )*(book \d{4})(?: please)?$/.exec(reply)?.[1];
+  const command = bookingCommand(user.content, quote.voiceCode);
   const interrupted = user.speech_start_ms < agent.speech_end_ms;
   let reviewAt = agent.speech_start_ms;
-  if (/^yes( please)?$/.test(reply)) {
+  if (/^yes( please)?$/.test(reply) || expresslyConfirms(reply)) {
     const last = agent.content.split(/[.!?]/).findLast(part => part.trim());
     if (interrupted || !last) return;
-    const question = spokenWords(last).replace(/^would you like to /, '');
-    if (question !== 'confirm booking ' + quote.voiceCode) return;
+    if (!isCurrentBookingQuestion(last, quote.voiceCode)) return;
   } else {
     const matchesCode = command === 'book ' + quote.voiceCode;
     if (!matchesCode && !expresslyBooks(reply)) return;
