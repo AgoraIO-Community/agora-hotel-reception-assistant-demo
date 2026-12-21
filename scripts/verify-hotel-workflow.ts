@@ -7,7 +7,7 @@ import { createClient } from '@libsql/client';
 import { setupHotelDatabase, hotelDatabase } from '../lib/hotel/database';
 import { ticket, cookieName, guest } from '../lib/hotel/access';
 import { hotelAction } from '../lib/hotel/service';
-import { consentFromHistory, type HistoryMessage } from '../lib/hotel/consent';
+import { consentFromHistory, validConsent, type HistoryMessage } from '../lib/hotel/consent';
 import { bindHotelCall, confirmSpokenBooking } from '../lib/hotel/voice-confirmation';
 import type { Desk, HotelResult } from '../lib/hotel/model';
 import { getDemoDates } from '../lib/prompt-context';
@@ -137,8 +137,14 @@ async function main() {
     const reviewTurn=turn('assistant','Confirm booking '+code+'?');
     const yes=turn('user','Yes, please.',2);
     assert.ok(consentFromHistory([reviewTurn, yes], 'agent-one', current));
+    const explicit=turn('user','I confirm.',2);
+    const explicitProof = consentFromHistory([reviewTurn, explicit], 'agent-one', current);
+    assert.ok(explicitProof && validConsent(explicitProof));
     const polite = turn('assistant', 'Would you like to confirm booking ' + code + '?');
     assert.ok(consentFromHistory([polite, yes], 'agent-one', current));
+    assert.ok(consentFromHistory([polite, explicit], 'agent-one', current));
+    assert.equal(consentFromHistory([turn('assistant', 'Would you like to confirm your reservation?'), explicit], 'agent-one', current), undefined);
+    assert.equal(consentFromHistory([turn('assistant', 'Confirm booking 0000?'), explicit], 'agent-one', current), undefined);
     assert.equal(consentFromHistory([turn('assistant', 'Confirm booking ' + code + ' or change dates?'), yes], 'agent-one', current), undefined);
     for(const history of [
       [turn('assistant','Two adults?'),yes], [reviewTurn,turn('user','Yes, two people. How much?',2)],
@@ -152,6 +158,14 @@ async function main() {
     const spokenDigits = [...code].map(c => digits[Number(c)]).join(' ');
     const spokenCode = 'Book ' + spokenDigits;
     assert.ok(consentFromHistory([playing,turn('user',spokenCode,2)],'agent-one',current));
+    const naturalCodeDesk = {
+      ...current,
+      quote: { ...current.quote!, voiceCode: '1581', reviewQuestion: 'Confirm booking 1581?' },
+    };
+    const naturalReview = turn('assistant', 'Confirm booking 1581?');
+    const naturalCode = turn('user', 'Book one thousand five hundred and eighty one', 2);
+    const naturalProof = consentFromHistory([naturalReview, naturalCode], 'agent-one', naturalCodeDesk);
+    assert.ok(naturalProof && validConsent(naturalProof));
     // The history API can merge short acknowledgments and the command into one guest turn.
     for (const text of [
       'Okay. So okay. ' + spokenCode + '.',
@@ -167,6 +181,7 @@ async function main() {
     for (const text of [
       'Okay.', 'Okay. ' + code, 'Okay. Book 0000.', 'Okay, do not book ' + code,
       spokenCode + ' but wait.', 'Did you say ' + spokenCode + '?', 'Two ' + spokenDigits,
+      'I confirm, but wait.', 'I confirm booking ' + code + ' and also change the dates.',
     ]) {
       assert.equal(consentFromHistory([reviewTurn, turn('user', text, 2)], 'agent-one', current), undefined, text);
     }
@@ -185,6 +200,10 @@ async function main() {
     ]);
     assert.equal(clarification.status, 'clarification');
     assert.match(clarification.summary, /Confirm button on the quote card/);
+    assert.doesNotMatch(clarification.summary, /say Book|try again|repeat/i);
+    const repeatedFailure = await confirmSpokenBooking(a.owner, a.agent, async () => [reviewTurn, turn('user', 'Book 0000', 2)]);
+    assert.match(repeatedFailure.summary, /Confirm button on the quote card/);
+    assert.doesNotMatch(repeatedFailure.summary, /say Book|try again|repeat/i);
     const prompt = turn('assistant', 'Please say Book ' + code.split('').join(' ') + '.');
     const retry = { ...turn('assistant', 'To confirm your booking', 4), speech_end_ms: at + 7 };
     const command = turn('user', spokenCode, 6);

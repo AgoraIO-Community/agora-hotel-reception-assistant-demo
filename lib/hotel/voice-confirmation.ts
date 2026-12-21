@@ -43,13 +43,11 @@ export async function confirmSpokenBooking(owner: string, token: string, history
     const agentId = String(rows[0].agent);
     const proof = consentFromHistory(await historyFor(agentId), agentId, desk);
     if (!proof) {
-      const instruction = desk.quote.voiceCode ? 'You can use the Confirm button on the quote card or say “Book ' + desk.quote.voiceCode.split('').join(' ') + '”.' :
-        'Please confirm on the current quote card.';
-      return result('clarification',instruction,desk);
+      return result('clarification', 'Voice confirmation could not be verified. Use the Confirm button on the quote card to complete this Sandbox reservation.', desk);
     }
     return await hotelAction(owner, {action:'reserve_room', confirmed:true, consent:proof,
       quoteId:desk.quote.id, confirmationId:desk.quote.confirmationId});
   } catch {
-    return result('unavailable','Voice confirmation could not be verified. Check the current stay and use the quote card if needed.');
+    return result('unavailable','Voice confirmation could not be verified. Use the Confirm button on the quote card if needed.');
   }
 }
