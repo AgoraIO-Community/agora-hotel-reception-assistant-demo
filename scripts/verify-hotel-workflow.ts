@@ -38,15 +38,15 @@ async function verifyActionSequences() {
     try {
       await setupHotelDatabase(db);
       const call = (input:Record<string,unknown>) => hotelAction('explorer', input, async()=>db);
-      const found = await call({action:'find_rooms',checkIn:dates[1],checkOut:dates[5],party:'2+0',preference:'Family suite'});
-      const start = (await call({action:'quote_room',offerId:found.desk!.offers[0].id})).desk!;
+      const found = await call({action:'findRooms',checkIn:dates[1],checkOut:dates[5],party:'2+0',preference:'Family suite'});
+      const start = (await call({action:'quoteRoom',offerId:found.desk!.offers[0].id})).desk!;
       let desk: Desk | undefined = start;
       let active = start.quote;
       let booked = false;
       const sequence = [first,second,third];
       for (const action of sequence) {
         if (action === 'clarify' || action === 'correct') {
-          const response = await call({action:'revise_stay',revision:desk?.revision ?? start.revision,
+          const response = await call({action:'reviseStay',revision:desk?.revision ?? start.revision,
             field:action === 'clarify' ? 'checkOut' : 'checkIn',previousChange:'replace',value:action === 'clarify' ? 'Saturday' : dates[2]});
           if (desk && !booked) {
             assert.equal(response.status,action === 'clarify' ? 'clarification' : 'quoted',sequence.join(','));
@@ -54,7 +54,7 @@ async function verifyActionSequences() {
             active = desk.quote;
           } else assert.equal(response.status,'changed');
         } else if (action === 'discard') {
-          const response = await call({action:'discard_stay',revision:desk?.revision ?? start.revision});
+          const response = await call({action:'discardStay',revision:desk?.revision ?? start.revision});
           assert.equal(response.status,booked ? 'saved' : 'ready');
           if (!booked) {desk=undefined;active=undefined;}
         } else {
@@ -89,11 +89,11 @@ async function main() {
   try {
     const a = session(), b = session();
     const dates = getDemoDates('America/New_York');
-    const find = {action:'find_rooms', checkIn:dates[1], checkOut:dates[5], party:'2+0', preference:'Family suite'};
+    const find = {action:'findRooms', checkIn:dates[1], checkOut:dates[5], party:'2+0', preference:'Family suite'};
     const count = async () => (await db.execute('SELECT count(*) n FROM reservations')).rows[0].n;
     const stock = async () => (await db.execute("SELECT available FROM inventory WHERE room='family-suite' ORDER BY night")).rows.map(r=>r.available);
     const review = async (call:ReturnType<typeof session>, offerId:string) => {
-      const reply = await call({action:'quote_room',offerId},true);
+      const reply = await call({action:'quoteRoom',offerId},true);
       assert.equal(reply.status,'quoted');
       assert.equal(reply.summary, 'Confirm booking ' + reply.desk!.quote!.voiceCode + '?');
       return reply.desk!;
@@ -103,7 +103,7 @@ async function main() {
     assert.deepEqual(search.desk!.stay.guests,[{adults:2,children:0}]);
     assert.deepEqual(search.desk!.offers.map(o=>o.room.id),['family-suite']);
     const original=await review(a,search.desk!.offers[0].id);
-    const change = {action:'revise_stay',revision:original.revision,field:'checkOut',value:'Saturday'};
+    const change = {action:'reviseStay',revision:original.revision,field:'checkOut',value:'Saturday'};
     const staleRevision = await a({...change, revision:search.desk!.revision},true);
     assert.equal(staleRevision.status,'changed');
     assert.equal(staleRevision.desk?.revision,original.revision);
@@ -116,8 +116,8 @@ async function main() {
     const currentQuestion = 'Confirm booking ' + current.quote!.voiceCode + '?';
     assert.equal(corrected.summary, currentQuestion);
     assert.equal(current.quote!.reviewQuestion, currentQuestion);
-    assert.equal((await a({action:'view_stay'}, true)).summary, currentQuestion);
-    const browserQuote = await a({action:'view_stay'});
+    assert.equal((await a({action:'viewStay'}, true)).summary, currentQuestion);
+    const browserQuote = await a({action:'viewStay'});
     assert.match(browserQuote.summary, /expires at .*does not support cancellation/);
     assert.equal(browserQuote.desk?.quote?.id, current.quote!.id);
     assert.deepEqual(current.stay,{...original.stay,checkIn:dates[2]});
@@ -230,11 +230,11 @@ async function main() {
     assert.equal(receipt.status,'saved');
     const ref=receipt.desk!.reference!;
     assert.equal((await confirmSpokenBooking(a.owner,a.agent,async()=>evidence)).desk?.reference,ref);
-    assert.equal((await a({action:'discard_stay',confirmationId:current.quote!.confirmationId})).desk?.reference,ref);
+    assert.equal((await a({action:'discardStay',confirmationId:current.quote!.confirmationId})).desk?.reference,ref);
     const audit=(await db.execute({sql:"SELECT json_extract(data,'$.consent.review.id') review, json_extract(data,'$.consent.answer.id') answer FROM reservations WHERE reference=?",args:[ref]})).rows[0];
     assert.equal(audit.review,'assistant-'+at);assert.equal(audit.answer,'user-'+(at+6));
-    assert.equal((await a({action:'get_reservation',reference:ref},true)).desk?.reference,ref);
-    assert.equal((await b({action:'get_reservation',reference:ref},true)).status,'not_found');
+    assert.equal((await a({action:'getReservation',reference:ref},true)).desk?.reference,ref);
+    assert.equal((await b({action:'getReservation',reference:ref},true)).status,'not_found');
     assert.equal(await count(),1);
 
     // Another guest takes the remaining suite after a search but before a quote.
@@ -245,11 +245,11 @@ async function main() {
     const buyerOffers=await buyer(stay,true);
     const bought=await review(buyer,buyerOffers.desk!.offers.find(o=>o.room.id==='family-suite')!.id);
     assert.equal((await buyer({...submit(bought),consent:{method:'button'}})).status,'saved');
-    const lost=await b({action:'quote_room',offerId:last.id},true);
+    const lost=await b({action:'quoteRoom',offerId:last.id},true);
     assert.equal(lost.status,'sold_out');
     assert.deepEqual(lost.desk?.offers.map(o=>o.room.id),['standard-king']);
-    assert.deepEqual((await b({action:'view_stay'},true)).desk,lost.desk);
-    assert.equal((await b({action:'quote_room',offerId:last.id},true)).status,'changed');
+    assert.deepEqual((await b({action:'viewStay'},true)).desk,lost.desk);
+    assert.equal((await b({action:'quoteRoom',offerId:last.id},true)).status,'changed');
     const alternative=await review(b,lost.desk!.offers[0].id);
     const hold = await b({...change,revision:alternative.revision},true);
     const extra = await b({...change,revision:hold.desk!.revision,field:'party',value:'1+0',previousChange:'keep'},true);
@@ -262,9 +262,9 @@ async function main() {
     assert.deepEqual(withBoth.desk!.stay.guests,[{adults:1,children:0}]);
     const before=await stock();
     const waiting=await b({...change,revision:withBoth.desk!.revision},true);
-    assert.equal((await b({action:'discard_stay',revision:waiting.desk!.revision},true)).status,'ready');
+    assert.equal((await b({action:'discardStay',revision:waiting.desk!.revision},true)).status,'ready');
     assert.equal((await b(submit(alternative))).status,'changed');
-    assert.equal((await b({action:'view_stay'},true)).status,'ready');
+    assert.equal((await b({action:'viewStay'},true)).status,'ready');
     assert.equal(await count(),2);
     assert.deepEqual(await stock(),before);
     console.log('HTTP workflow passed: named room, superseded correction, guest-only consent, turn evidence, replay, lookup, conflict alternatives and abandonment.');

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AgoraClient, Area } from 'agora-agents';
+import { AgoraClient } from 'agora-agents';
 import { ConvoAITokenBuilder } from 'agora-token';
 import { TOKEN_LIFETIME_SECONDS } from '../agora';
 import { hotelDatabase } from './database';
@@ -22,18 +22,22 @@ async function readHistory(agentId: string): Promise<HistoryMessage[]> {
   const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID!;
   const certificate = process.env.NEXT_AGORA_APP_CERTIFICATE!;
   const client = new AgoraClient({
-    area: Area.US, appId, appCertificate: certificate,
+    appId, appCertificate: certificate,
     authToken: ConvoAITokenBuilder.buildToken(appId, certificate, 'history', '0', TOKEN_LIFETIME_SECONDS, TOKEN_LIFETIME_SECONDS),
   });
-  const history = await client.agents.getHistory({appid:appId, agentId}, {timeoutInSeconds:4, maxRetries:0});
-  if (history.agent_id !== agentId || !Array.isArray(history.contents)) throw new Error('History unavailable');
-  return history.contents;
+  // v3 GET /sessions/{id}/history returns committed user/assistant turns with Unix-ms speech timing.
+  // It omits tool messages, so proofs that need a tool turn fail closed to the Confirm button.
+  const history = await client.sessions.history({agentSessionId: agentId}, {timeoutInSeconds:4, maxRetries:0});
+  if (history.agent_session_id !== agentId || !Array.isArray(history.items)) throw new Error('History unavailable');
+  return history.items.map(({role, content, speech_started_ms, speech_ended_ms}) => ({
+    role, content, speech_start_ms: speech_started_ms, speech_end_ms: speech_ended_ms,
+  }));
 }
 
 // The model requests a check. Only the service-reported guest turn can authorize a write.
 export async function confirmSpokenBooking(owner: string, token: string, historyFor = readHistory) {
   try {
-    const current = await hotelAction(owner, {action:'view_stay'});
+    const current = await hotelAction(owner, {action:'viewStay'});
     const desk = current.desk;
     if (current.status !== 'quoted' || !desk?.quote) return current;
     const {rows} = await (await hotelDatabase()).execute({

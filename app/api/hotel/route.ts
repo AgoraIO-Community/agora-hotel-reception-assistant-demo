@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       status: 400,
       headers,
     });
-  if (input.action === 'confirm_spoken_booking') {
+  if (input.action === 'confirmSpokenBooking') {
     if (!voice) return NextResponse.json(result('unauthorized','A verified voice session is required.'), {status:403,headers});
     const token = request.headers.get('authorization')!.replace(/^Bearer /, '');
     return NextResponse.json(voiceReply(await confirmSpokenBooking(owner, token)), { headers });

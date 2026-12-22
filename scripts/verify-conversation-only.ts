@@ -88,9 +88,10 @@ async function main() {
       assert.equal(response.status, 200, 'A voice conversation must start without a business session: ' + JSON.stringify(result));
       assert.equal(result.agent_id, 'conversation-only-agent');
       const actual = captured as unknown as Agent;
-      assert.equal(actual.advancedFeatures?.enable_rtm, true);
-      assert.equal(actual.advancedFeatures?.enable_tools, Boolean(origin));
-      assert.deepEqual((actual.llm?.tools ?? []).map(t => t.function.name), origin ? ['resolve_stay_date','find_rooms','revise_stay','quote_room','confirm_spoken_booking','view_stay','discard_stay','get_reservation'] : []);
+      assert.equal(actual.turnDetection?.startOfSpeech?.type, 'vad', 'v3 turn detection uses the flat startOfSpeech shape');
+      assert.equal((actual.llm?.tools ?? []).length > 0, Boolean(origin), 'v3 enables tools exactly when llm.tools is set');
+      for (const tool of actual.llm?.tools ?? []) assert.match(tool.function.name, /^(?![mM][cC][pP])[A-Za-z][A-Za-z0-9]{0,63}$/, 'v3 tool names must be alphanumeric');
+      assert.deepEqual((actual.llm?.tools ?? []).map(t => t.function.name), origin ? ['resolveStayDate','findRooms','reviseStay','quoteRoom','confirmSpokenBooking','viewStay','discardStay','getReservation'] : []);
       assert.deepEqual((sessionOptions as { remoteUids: string[] }).remoteUids, ['voice-user']);
       assert.equal(actual.instructions, getScenarioPrompt(config.id, Boolean(origin)));
     }

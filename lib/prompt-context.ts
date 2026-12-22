@@ -24,7 +24,7 @@ export function getConversationContext(timeZone: string, now = new Date(), useDa
     'Business time zone: ' + timeZone + '. Current local date: ' + localDate + '. Current UTC offset: ' + offset + '.',
   ];
   if (useDateTool) {
-    return [...context, 'Call resolve_stay_date with the original weekday before giving any dates. Wait for the guest to choose between the returned options.'].join('\n');
+    return [...context, 'Call resolveStayDate with the original weekday before giving any dates. Wait for the guest to choose between the returned options.'].join('\n');
   }
   const [year, month, day] = localDate.split('-').map(Number);
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });

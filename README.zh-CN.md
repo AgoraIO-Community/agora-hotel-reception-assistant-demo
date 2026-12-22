@@ -2,6 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+> **Conversational AI v3：** 此分支通过 `agora-agents` 3 使用 Agora Conversational AI v3 API。之前的 v2 Engine 版本保留在 [`v2` 分支](https://github.com/AgoraIO-Community/agora-hotel-reception-assistant-demo/tree/v2)。
+
 本文仅翻译文档；应用界面和语音对话仍使用英语。请使用下方英文示例试说，中文仅供理解。
 
 基于 Agora 和 Next.js 的酒店前台语音 AI 演示。了解一家虚构的波士顿酒店、比较房型，并体验模拟预订对话。

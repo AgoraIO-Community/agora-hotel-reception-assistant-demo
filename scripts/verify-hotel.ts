@@ -21,11 +21,11 @@ async function verifyPendingRevision() {
     await setupHotelDatabase(db);
     // A correction must invalidate the old quote before asking the guest a question.
     const guest = 'changing-guest';
-    const found = await call(guest, {action:'find_rooms', checkIn:dates[1], checkOut:dates[3],
+    const found = await call(guest, {action:'findRooms', checkIn:dates[1], checkOut:dates[3],
       party:'2+0', preference:'King bed'});
-    const priced = await call(guest, {action:'quote_room', offerId:found.desk!.offers[0].id});
+    const priced = await call(guest, {action:'quoteRoom', offerId:found.desk!.offers[0].id});
     const originalQuote = priced.desk!.quote!;
-    const beforeChange = (await call(guest, { action: 'view_stay' })).desk!;
+    const beforeChange = (await call(guest, { action: 'viewStay' })).desk!;
     const confirmQuote = (q: typeof originalQuote) => call(guest, {
       action: 'reserve_room', confirmed: true, quoteId: q.id, confirmationId: q.confirmationId,
     });
@@ -33,15 +33,15 @@ async function verifyPendingRevision() {
       'SELECT room, night, available FROM inventory ORDER BY room, night',
     )).rows;
     const stockBefore = await stock();
-    const change = { action: 'revise_stay', revision: beforeChange.revision, field: 'checkOut', value: 'Saturday' };
+    const change = { action: 'reviseStay', revision: beforeChange.revision, field: 'checkOut', value: 'Saturday' };
     const waiting = await call(guest, change);
     assert.equal((await confirmQuote(originalQuote)).status, 'changed', 'old confirmation succeeded while checkout was unclear');
     assert.equal(waiting.status, 'clarification');
     assert.match(waiting.summary, /Saturday.* or .*Saturday/);
     assert.equal(waiting.desk!.quote, undefined);
     assert.notEqual(waiting.desk!.revision, beforeChange.revision);
-    assert.equal((await call(guest, {action:'quote_room', offerId:beforeChange.offers[0].id})).status, 'changed');
-    assert.equal((await call(guest, {action:'view_stay'})).summary, waiting.summary);
+    assert.equal((await call(guest, {action:'quoteRoom', offerId:beforeChange.offers[0].id})).status, 'changed');
+    assert.equal((await call(guest, {action:'viewStay'})).summary, waiting.summary);
     assert.equal((await db.execute('SELECT count(*) AS n FROM reservations')).rows[0].n, 0);
     assert.deepEqual(await stock(), stockBefore);
     const choices = waiting.desk!.pendingChange!.choices!;
@@ -60,7 +60,7 @@ async function verifyPendingRevision() {
     assert.ok(receipt);
     assert.equal((await confirmQuote(replacement)).desk!.reference, receipt);
     assert.equal((await call(guest, {...change, revision:answered.desk!.revision})).status, 'changed');
-    assert.equal((await call(guest, {action:'view_stay'})).desk!.reference, receipt);
+    assert.equal((await call(guest, {action:'viewStay'})).desk!.reference, receipt);
 
   } finally {
     db.close();
@@ -79,7 +79,7 @@ async function main() {
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-10T15:00:00Z') });
     try {
       const resolve = (expression: string) =>
-        hotelAction('calendar', { action: 'resolve_stay_date', expression }, async () => {
+        hotelAction('calendar', { action: 'resolveStayDate', expression }, async () => {
           throw new Error('Calendar lookup must work independently of inventory');
         });
       for (const [expression, date, weekday] of [
@@ -97,7 +97,7 @@ async function main() {
       }
       assert.equal((await resolve('Monday, December 11, 2026')).status, 'invalid');
       await setupHotelDatabase(first);
-      const input = { action: 'find_rooms', checkIn: 'Monday next week', checkOut: 'December 16',
+      const input = { action: 'findRooms', checkIn: 'Monday next week', checkOut: 'December 16',
         party: '2+0', preference: 'Any room' };
       const found = await hotelAction('calendar', input, async () => first);
       assert.equal(found.desk?.stay.checkIn, '2026-12-14');
@@ -117,7 +117,7 @@ async function main() {
       hotelAction(owner, input, async () => (owner === 'A' ? first : second));
     const dates = getDemoDates('America/New_York');
     const search = {
-      action: 'find_rooms',
+      action: 'findRooms',
       checkIn: dates[1],
       checkOut: dates[3],
       party: '2+0',
@@ -143,7 +143,7 @@ async function main() {
     };
     const quote = async (owner: string) => {
       const id = await find(owner);
-      const quoted = await call(owner, { action: 'quote_room', offerId: id });
+      const quoted = await call(owner, { action: 'quoteRoom', offerId: id });
       assert.equal(quoted.status, 'quoted');
       assert.equal(quoted.desk!.quote!.totalCents, 34980);
       return quoted.desk!.quote!;
@@ -184,7 +184,7 @@ async function main() {
     try {
       const recovered = await hotelAction(
         owner,
-        { action: 'get_reservation', confirmationId: original.confirmationId },
+        { action: 'getReservation', confirmationId: original.confirmationId },
         async () => reopened,
       );
       assert.equal(recovered.desk?.reference, committed.reference);
@@ -195,14 +195,14 @@ async function main() {
       assert.equal(
         (
           await call(other, {
-            action: 'get_reservation',
+            action: 'getReservation',
             reference: committed.reference,
           })
         ).status,
         'not_found',
       );
       assert.equal(
-        (await call(owner, { action: 'view_stay' })).desk?.reference,
+        (await call(owner, { action: 'viewStay' })).desk?.reference,
         committed.reference,
       );
       assert.deepEqual(
@@ -235,7 +235,7 @@ async function main() {
     });
     assert(after.desk?.offers.some((o) => o.room.id === 'standard-king'));
     const fresh = await call('C', {
-      action: 'quote_room',
+      action: 'quoteRoom',
       offerId: after.desk!.offers[0].id,
     });
     const stale = fresh.desk!.quote!;
@@ -250,8 +250,8 @@ async function main() {
     };
     for (const input of [
       search,
-      { action: 'get_reservation', reference: committed.reference },
-      { action: 'view_stay' },
+      { action: 'getReservation', reference: committed.reference },
+      { action: 'viewStay' },
     ])
       assert.equal(
         (await hotelAction(owner, input, offline)).status,

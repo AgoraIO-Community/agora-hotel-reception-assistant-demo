@@ -38,7 +38,7 @@ export async function hotelRequest(
       );
     return result(
       'unavailable',
-      input.action === 'get_reservation' || input.action === 'view_stay'
+      input.action === 'getReservation' || input.action === 'viewStay'
         ? 'Reservation lookup is temporarily unavailable. Try again later.'
         : 'Availability is temporarily unavailable. You can still ask about hotel policies and reference rates.',
     );
