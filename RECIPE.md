@@ -19,7 +19,7 @@ After the assistant reads the current quote and asks its booking question, confi
 
 The browser and authenticated voice tools share the Next.js hotel endpoint. A signed guest cookie scopes each reservation. Agent invitations can issue a short-lived tool credential without contacting the database.
 
-Next.js 16, React 19, TypeScript, agora-agents, Agora RTC/RTM and the adopted agent-ui components provide the existing voice lifecycle.
+Next.js 16, React 19, TypeScript, agora-agents 3 (Conversational AI v3 API), Agora RTC/RTM and the adopted agent-ui components provide the existing voice lifecycle.
 
 ## 4. Prerequisites & Configuration
 

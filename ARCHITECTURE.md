@@ -2,7 +2,7 @@
 
 ## Components
 
-The room cards use the configured hotel catalog and illustrative generated photos. HotelBooking checks the selected room with find_rooms before requesting quote_room. The desktop workspace shows the call and stay side by side. On mobile both remain mounted when switching views to preserve audio and booking state.
+The room cards use the configured hotel catalog and illustrative generated photos. HotelBooking checks the selected room with findRooms before requesting quoteRoom. The desktop workspace shows the call and stay side by side. On mobile both remain mounted when switching views to preserve audio and booking state.
 
 The browser and authenticated voice tools share the Next.js hotel endpoint. A signed guest cookie scopes each reservation. Agent invitations can issue a short-lived tool credential without contacting the database.
 
@@ -39,7 +39,7 @@ Check every occupied night at the fictional Boston hotel, review an itemized ten
 
 Searches use Boston-local nights from arrival up to checkout. Each room requires an adult and enough beds for its party. A quote holds no inventory. Confirmation conditionally inserts one receipt for that quote, and a SQLite trigger deducts its nights inside the same transaction. A repeated confirmation returns the original receipt. On an unknown commit result, look up the same confirmation before retrying. An unavailable lookup never establishes that a reservation is missing.
 
-The quote card shows prices, taxes, the expiry countdown and cancellation terms. Voice tools return the single question “Confirm booking XXXX?” for a current quote, including after a correction or recovery through `view_stay`. A failed voice confirmation offers the card button. The guest can also speak the command for that quote.
+The quote card shows prices, taxes, the expiry countdown and cancellation terms. Voice tools return the single question “Confirm booking XXXX?” for a current quote, including after a correction or recovery through `viewStay`. A failed voice confirmation offers the card button. The guest can also speak the command for that quote.
 
 ### Booking transitions
 
@@ -81,7 +81,7 @@ No reference generation performs a business lookup or saves state. Fictional add
 
 Browser RTC/RTM tokens and server-side Agent/REST tokens use the shared ten-minute `TOKEN_LIFETIME_SECONDS` duration. Token builders take durations, not Unix expiry timestamps. Keep the App Certificate and ConvoAI-capable REST tokens on the server.
 
-The Agent start/stop routes explicitly mint tokens with `ConvoAITokenBuilder.buildToken` and pass the supported SDK `authToken` / session `token` options. This avoids the `agora-agents` 2.14.0 / `agora-token` 2.0.7 positional-argument mismatch: the SDK helper otherwise treats publisher role `1` as a one-second token lifetime. Do not patch installed dependencies or add blanket overrides. `verify:api` exercises the real SDK serialization with intercepted network transport, decodes and verifies actual signed tokens, and checks a 600-second lifetime for browser, REST start, Agent RTC/RTM and REST stop tokens. Revisit the explicit-token compatibility path only after an upstream SDK correction passes this regression and live acceptance.
+The Agent start/stop routes use the Conversational AI v3 API through `agora-agents` 3 (default host `https://agents.api.agora.io`). They explicitly mint ten-minute tokens with `ConvoAITokenBuilder.buildToken` and pass them as the SDK `authToken` (REST `Authorization: agora token=`) and session `token` (Agent RTC/RTM), so every credential the routes issue keeps the same 600-second lifetime. `start()` returns the v3 session ID, which the browser sends back as `agent_id`; the stop route ends that session with `sessions.stop`. Sessions carry `lifecycle.max_duration_ms` equal to the token lifetime, the `chorus` audio scenario and flat v3 turn detection (`startOfSpeech` / `endOfSpeech`). v3 always delivers transcripts, state, metrics and errors over RTM and enables tools whenever `llm.tools` is set. Function-tool names must match `^[A-Za-z][A-Za-z0-9]{0,63}$`, so tools use camelCase names. `verify:api` exercises the real SDK serialization with intercepted network transport, decodes and verifies actual signed tokens, and checks a 600-second lifetime for browser, REST start, Agent RTC/RTM and REST stop tokens. Spoken booking consent reads `GET /sessions/{id}/history`, which returns user and assistant turns with Unix-millisecond speech timing but no tool messages; a proof that needs a tool turn fails closed to the Confirm button.
 
 ## Lint dependency security compatibility
 

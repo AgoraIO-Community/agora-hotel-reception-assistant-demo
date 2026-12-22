@@ -198,10 +198,10 @@ export function HotelBooking({
       const data = await hotelRequest(
         previous
           ? {
-              action: 'get_reservation',
+              action: 'getReservation',
               confirmationId: previous.confirmationId,
             }
-          : { action: 'view_stay' },
+          : { action: 'viewStay' },
       );
       polling = false;
       if (!live || generation.current !== version) return;
@@ -224,9 +224,9 @@ export function HotelBooking({
       let data = await hotelRequest(input);
       if (requestedRoom && data.status === 'available') {
         const offer = data.desk?.offers.find((item) => item.room.id === requestedRoom.id);
-        if (offer) data = await hotelRequest({ action: 'quote_room', offerId: offer.id });
+        if (offer) data = await hotelRequest({ action: 'quoteRoom', offerId: offer.id });
       }
-      const lookingUp = input.action === 'get_reservation' && Boolean(input.reference);
+      const lookingUp = input.action === 'getReservation' && Boolean(input.reference);
       if (lookingUp) {
         if (data.status !== 'saved') {
           setLookupError(data.summary);
@@ -236,7 +236,7 @@ export function HotelBooking({
       }
       if (
         (input.action === 'reserve_room' ||
-          (input.action === 'discard_stay' && input.confirmationId)) &&
+          (input.action === 'discardStay' && input.confirmationId)) &&
         !['pending', 'unavailable'].includes(data.status)
       ) {
         setAttempt(null);
@@ -245,7 +245,7 @@ export function HotelBooking({
       apply(data);
       if (lookingUp) setHistoricalReceipt(true);
       if (data.status === 'changed' && !data.desk) {
-        const latest = await hotelRequest({ action: 'view_stay' });
+        const latest = await hotelRequest({ action: 'viewStay' });
         apply(latest);
         if (
           latest.status !== 'saved' &&
@@ -280,7 +280,7 @@ export function HotelBooking({
     setForm(stay);
     void send(
       {
-        action: 'find_rooms',
+        action: 'findRooms',
         ...stay,
         preference: room?.name ?? stay.preference,
         party: stay.guests.map((p) => p.adults + '+' + p.children).join(','),
@@ -325,7 +325,7 @@ export function HotelBooking({
                     event.preventDefault();
                     const id = reference.trim();
                     if (!id) return setLookupError('Enter a reservation reference.');
-                    void send({ action: 'get_reservation', reference: id });
+                    void send({ action: 'getReservation', reference: id });
                   }}
                 >
                   <label>
@@ -363,7 +363,7 @@ export function HotelBooking({
             disabled={busy}
             onClick={() =>
               send({
-                action: 'get_reservation',
+                action: 'getReservation',
                 confirmationId: attempt.confirmationId,
               })
             }
@@ -379,7 +379,7 @@ export function HotelBooking({
                 variant="ghost"
                 disabled={busy}
                 onClick={() =>
-                  send({ action: 'discard_stay', confirmationId: attempt.confirmationId })
+                  send({ action: 'discardStay', confirmationId: attempt.confirmationId })
                 }
               >
                 Discard stay
@@ -396,7 +396,7 @@ export function HotelBooking({
               disabled={busy}
               onClick={() =>
                 send({
-                  action: 'revise_stay',
+                  action: 'reviseStay',
                   revision: desk.revision,
                   field: desk.pendingChange!.field,
                   value: date,
@@ -442,7 +442,7 @@ export function HotelBooking({
               busy={busy || unavailable || reply?.status === 'sold_out'}
               onRefresh={() =>
                 send({
-                  action: 'quote_room',
+                  action: 'quoteRoom',
                   offerId: desk.offers.find((o) => o.room.id === quote.room.id)?.id,
                 })
               }
@@ -481,7 +481,7 @@ export function HotelBooking({
                       disabled={busy}
                       onClick={() => {
                         const offer = desk?.offers.find((item) => item.room.id === room.id);
-                        if (offer) void send({ action: 'quote_room', offerId: offer.id });
+                        if (offer) void send({ action: 'quoteRoom', offerId: offer.id });
                         else search(form, room);
                       }}
                     >
@@ -505,7 +505,7 @@ export function HotelBooking({
             onClick={() =>
               send(
                 historicalReceipt
-                  ? { action: 'view_stay' }
+                  ? { action: 'viewStay' }
                   : { action: 'edit_stay', revision: desk.revision },
               )
             }
@@ -520,13 +520,13 @@ export function HotelBooking({
             <Button
               variant="ghost"
               disabled={busy}
-              onClick={() => send({ action: 'discard_stay', revision: desk.revision })}
+              onClick={() => send({ action: 'discardStay', revision: desk.revision })}
             >
               Discard stay
             </Button>
           )}
           {unavailable && (
-            <Button variant="outline" disabled={busy} onClick={() => send({ action: 'view_stay' })}>
+            <Button variant="outline" disabled={busy} onClick={() => send({ action: 'viewStay' })}>
               Retry lookup
             </Button>
           )}

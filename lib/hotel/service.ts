@@ -294,12 +294,12 @@ export async function hotelAction(
   const now = Date.now();
   try {
     switch (action) {
-      case 'resolve_stay_date': {
+      case 'resolveStayDate': {
         const match = resolveHotelDate(input.expression, hotelCalendar(new Date(now)));
         if ('clarification' in match) return dateQuestion(match);
         return { ...result('date_resolved', match.day.spoken), date: match.day.iso };
       }
-      case 'find_rooms': {
+      case 'findRooms': {
         const stay = resolveStay(input, now);
         if ('clarification' in stay) return dateQuestion(stay);
         const db = await connect();
@@ -309,7 +309,7 @@ export async function hotelAction(
           return result('changed', 'A quote is already open. Revise the current stay or discard it to start over.', current.desk);
         return await findRooms(db, owner, stay, now, current.desk);
       }
-      case 'revise_stay': {
+      case 'reviseStay': {
         const field = input.field as StayField;
         const value = input.value;
         if (!editableFields.includes(field) || typeof value !== 'string' || value.length > 100 ||
@@ -320,7 +320,7 @@ export async function hotelAction(
         const previous = current.desk;
         if (!previous || previous.reference) return changed();
         if (previous.revision !== input.revision) {
-          return result('changed', 'The revision is stale. Review the returned stay. If the requested edit still applies, call revise_stay with the returned desk.revision.', previous);
+          return result('changed', 'The revision is stale. Review the returned stay. If the requested edit still applies, call reviseStay with the returned desk.revision.', previous);
         }
         const pending = previous.pendingChange;
         const edits = input.previousChange === 'replace' ? {} : { ...pending?.edits };
@@ -350,7 +350,7 @@ export async function hotelAction(
         if ('clarification' in stay) return present(waiting, now);
         return await findRooms(db, owner, stay, now, waiting);
       }
-      case 'quote_room':
+      case 'quoteRoom':
         return await quoteRoom(await connect(), owner, input.offerId, now);
       case 'reserve_room': {
         // Older browser clients used confirmed=true for the dedicated confirmation button.
@@ -371,7 +371,7 @@ export async function hotelAction(
           consent,
         );
       }
-      case 'get_reservation': {
+      case 'getReservation': {
         const key = input.reference || input.confirmationId;
         const byReference = typeof key === 'string' && key.startsWith('SB-');
         if (typeof key !== 'string' || !key || key.length > 100)
@@ -392,9 +392,9 @@ export async function hotelAction(
               'No saved reservation found for this reference in this browser.',
             );
       }
-      case 'view_stay':
+      case 'viewStay':
         return await readDesk(await connect(), owner, now);
-      case 'discard_stay': {
+      case 'discardStay': {
         const db = await connect();
         if (typeof input.confirmationId === 'string') {
           // A lost response can race with abandonment. A committed receipt wins.
@@ -440,7 +440,7 @@ export async function hotelAction(
         'pending',
         'Confirmation outcome unknown. Check this confirmation before trying again.',
       );
-    if (action === 'get_reservation' || action === 'view_stay')
+    if (action === 'getReservation' || action === 'viewStay')
       return result(
         'unavailable',
         'Reservation lookup is temporarily unavailable. Try again later.',

@@ -10,21 +10,21 @@ export async function verifyHotelBasics() {
   const db = createClient({ url: ':memory:' });
   const call = (input: HotelInput) => hotelAction('guest', input, async () => db);
   const search = (checkIn: string, checkOut: string, party = '2+0') =>
-    call({ action: 'find_rooms', checkIn, checkOut, party, preference: 'Any room' });
+    call({ action: 'findRooms', checkIn, checkOut, party, preference: 'Any room' });
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-10T15:00:00Z') });
   try {
     await setupHotelDatabase(db);
     const ambiguous = await search('Saturday', 'two nights');
     assert.match(ambiguous.summary, /December 12.* or .*December 19/);
     assert.equal(ambiguous.desk, undefined);
-    assert.equal((await call({action:'view_stay'})).status, 'ready');
+    assert.equal((await call({action:'viewStay'})).status, 'ready');
     assert.equal(ambiguous.status, 'clarification');
     const later = await search(ambiguous.choices![1], 'two nights');
     assert.equal(later.desk?.stay.checkIn, '2026-12-19');
     assert.equal(later.desk?.stay.checkOut, '2026-12-21');
     const unclearCheckout = await search('December 14', 'Friday');
     assert.match(unclearCheckout.summary, /December 18.* or .*December 25/);
-    assert.equal((await call({action:'view_stay'})).desk?.revision, later.desk?.revision);
+    assert.equal((await call({action:'viewStay'})).desk?.revision, later.desk?.revision);
     for (const [arrival, departure, expectedIn, expectedOut] of [
       ['Monday next week', 'Friday next week', '2026-12-14', '2026-12-18'],
       ['Dec 14', 'Friday next week', '2026-12-14', '2026-12-18'],
@@ -51,7 +51,7 @@ export async function verifyHotelBasics() {
     // Just confirming occupancy and asking the price must leave the reservation table empty.
     const found = await search('December 11', 'two nights', '1+0,1+0');
     const twin = found.desk!.offers.find(o => o.room.id === 'standard-twin')!;
-    const quote = (await call({action: 'quote_room', offerId: twin.id})).desk!;
+    const quote = (await call({action: 'quoteRoom', offerId: twin.id})).desk!;
     assert.equal(quote.quote!.totalCents, 74360); // $169 × 2 nights × 2 rooms + 10% tax.
     const confirm = { action: 'reserve_room', confirmed: true,
       quoteId: quote.quote!.id, confirmationId: quote.quote!.confirmationId };
@@ -59,7 +59,7 @@ export async function verifyHotelBasics() {
     assert.equal((await db.execute('SELECT count(*) AS n FROM reservations')).rows[0].n, 0);
 
     // "Change checkout to Monday. Everything else stays the same."
-    const patch = {action: 'revise_stay', revision: quote.revision, field: 'checkOut', value: 'Monday next week'};
+    const patch = {action: 'reviseStay', revision: quote.revision, field: 'checkOut', value: 'Monday next week'};
     const revised = await call(patch);
     assert.equal(revised.status, 'quoted');
     assert.deepEqual(revised.desk!.stay, {...quote.stay, checkOut:'2026-12-14'});

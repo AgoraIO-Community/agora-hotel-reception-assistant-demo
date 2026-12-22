@@ -2,6 +2,8 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
+> **Conversational AI v3：** このブランチは `agora-agents` 3 を通じて Agora Conversational AI v3 API を使用します。以前の v2 Engine 版は [`v2` ブランチ](https://github.com/AgoraIO-Community/agora-hotel-reception-assistant-demo/tree/v2) に残しています。
+
 この文書のみを日本語に翻訳しています。アプリの画面と音声会話は英語です。以下の発話例は英語で話してください。日本語訳は意味を確認するためのものです。
 
 Agora と Next.js で構築したホテル受付の音声 AI デモです。架空のボストンのホテルについて質問し、客室を比較し、予約の模擬会話を体験できます。

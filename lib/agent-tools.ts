@@ -45,13 +45,13 @@ export function getScenarioTools(delivery?: {
   }
   return [
     tool(
-      'resolve_stay_date',
+      'resolveStayDate',
       'Required before suggesting a date for a bare weekday, including a weekday with a length of stay. Copy the original date phrase. Ask the returned clarification verbatim and wait for a selection. For a first/second choice, use the corresponding ISO date from choices.',
       { expression: text('Copy the date phrase the guest actually said, including both weekday and date if supplied. Examples: Saturday, next Monday, Monday December 11, 2026-12-14.') },
     ),
     tool(
-      'find_rooms',
-      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers. Only sold_out establishes a sellout. On an error or missing result, say you could not check availability.',
+      'findRooms',
+      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use reviseStay for changes to an open quote. Returns up to two eligible offers. Only sold_out establishes a sellout. On an error or missing result, say you could not check availability.',
       {
         checkIn: text('Guest’s check-in date phrase. Preserve their weekday and any explicit date together.'),
         checkOut: text('Exclusive checkout: copy the stated date, weekday, or length such as "2 nights". Use a date from context if the guest confirmed the week. Otherwise ask which occurrence the guest means. Never calculate checkout yourself.'),
@@ -64,7 +64,7 @@ export function getScenarioTools(delivery?: {
       },
     ),
     tool(
-      'revise_stay',
+      'reviseStay',
       'Start a requested change to the current unsaved stay immediately, including ambiguous dates. On clarification ask the returned question, then call again with the returned revision and the guest’s answer. If they choose the first or second date, use the corresponding ISO date from desk.pendingChange.choices. Read the replacement quote and ask for fresh consent.',
       {
         revision: text('Exact current desk.revision'),
@@ -74,16 +74,16 @@ export function getScenarioTools(delivery?: {
       },
     ),
     tool(
-      'quote_room',
+      'quoteRoom',
       'Request a quote for a returned offer. On quoted, speak only the exact summary through its final question.',
       { offerId: text('Exact desk.offers[].id') },
     ),
-    tool('confirm_spoken_booking', 'When the guest accepts a reviewed quote or speaks its booking command, request verification of the real guest reply. Only saved means booked. For clarification, speak the returned instruction and wait.', {}),
-    tool('view_stay', 'Required after a complaint or unclear reply. Recover the current stay after corrections, conflicts or reconnects. If quoted, ask the exact summary as the only question. If saved, read back the receipt.', {}),
-    tool('discard_stay', 'Abandon the current unsaved draft at the guest’s request. A saved reservation remains retrievable.',
+    tool('confirmSpokenBooking', 'When the guest accepts a reviewed quote or speaks its booking command, request verification of the real guest reply. Only saved means booked. For clarification, speak the returned instruction and wait.', {}),
+    tool('viewStay', 'Required after a complaint or unclear reply. Recover the current stay after corrections, conflicts or reconnects. If quoted, ask the exact summary as the only question. If saved, read back the receipt.', {}),
+    tool('discardStay', 'Abandon the current unsaved draft at the guest’s request. A saved reservation remains retrievable.',
       {revision:text('Exact current desk.revision')}),
     tool(
-      'get_reservation',
+      'getReservation',
       'Read back the saved Sandbox reservation for this guest after uncertain confirmation.',
       { reference: text('The guest’s SB- reference or the exact confirmationId from the current quote') },
     ),
