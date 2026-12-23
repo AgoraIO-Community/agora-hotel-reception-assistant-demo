@@ -6,10 +6,12 @@ export function GET(request: NextRequest) {
     { source: 'Sandbox' },
     { headers: { 'Cache-Control': 'private, no-store' } },
   );
+  const framed = request.nextUrl.protocol === 'https:' && request.headers.get('x-recipe-frame') === '1';
   if (!guest(request))
     response.cookies.set(cookieName, ticket('guest'), {
       httpOnly: true,
-      sameSite: 'strict',
+      sameSite: framed ? 'none' : 'strict',
+      partitioned: framed,
       secure: request.nextUrl.protocol === 'https:',
       path: '/',
       maxAge: 30 * 86400,

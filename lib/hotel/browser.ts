@@ -3,7 +3,7 @@ import { result, type HotelResult } from './model';
 let starting: Promise<void> | undefined;
 export function ensureHotelGuest() {
   if (!starting)
-    starting = fetch('/api/hotel/session', { cache: 'no-store', signal: AbortSignal.timeout(3500) })
+    starting = fetch('/api/hotel/session', { headers: { 'X-Recipe-Frame': window.self !== window.top ? '1' : '0' }, cache: 'no-store', signal: AbortSignal.timeout(3500) })
       .then((response) => {
         if (!response.ok) throw new Error('Could not initialize guest session');
       })
@@ -26,7 +26,11 @@ export async function hotelRequest(
       cache: 'no-store',
     });
     if (!response.ok) {
-      if (response.status === 403) starting = undefined;
+      if (response.status === 403) {
+        starting = undefined;
+        if (window.self !== window.top)
+          return result('unavailable', 'Guest session unavailable. Open the demo in a new tab to allow browser storage.');
+      }
       throw new Error('Hotel request failed');
     }
     return await response.json();
