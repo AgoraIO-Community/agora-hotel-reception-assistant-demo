@@ -2,7 +2,7 @@
 
 ## Components
 
-The room cards use the configured hotel catalog and illustrative generated photos. HotelBooking checks the selected room with find_rooms before requesting quote_room. The desktop workspace shows the call and stay side by side. On mobile both remain mounted when switching views to preserve audio and booking state.
+The room cards use the configured hotel catalog and illustrative generated photos. HotelBooking checks the selected room with find_rooms before requesting quote_room. The desktop workspace shows the call and stay side by side. On mobile both remain mounted when switching views to preserve audio and booking state. HotelSuggestionPrompt receives structured HotelBooking state and the latest completed agent turn through a local workspace context. It renders a state-aware Try saying example below the activity caption only while the guest can speak. Cycling an example changes local prompt text and never sends transcript, agent or booking actions.
 
 The browser and authenticated voice tools share the Next.js hotel endpoint. A signed guest cookie scopes each reservation. Agent invitations can issue a short-lived tool credential without contacting the database.
 

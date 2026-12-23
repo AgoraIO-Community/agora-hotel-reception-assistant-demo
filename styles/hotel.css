@@ -284,6 +284,65 @@
   margin-bottom: 12px;
   padding-bottom: 10px;
 }
+.hotel-signal-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.hotel-suggestion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: 5px 10px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 22%, transparent);
+  border-radius: 10px;
+  color: var(--muted-foreground) !important;
+  background: color-mix(in srgb, var(--background) 86%, var(--foreground) 8%);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.hotel-suggestion-label {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 14px;
+  text-transform: uppercase;
+}
+.hotel-suggestion .ag-button {
+  grid-column: 1;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  color: var(--foreground) !important;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hotel-suggestion-icon {
+  grid-column: 2;
+  grid-row: 2;
+  color: var(--muted-foreground);
+}
+.hotel-signal:has(.hotel-suggestion) > .demo-signal-canvas,
+.hotel-signal:has(.hotel-suggestion) > .ag-button,
+.hotel-signal:has(.hotel-suggestion) > .hotel-signal-copy > span {
+  display: none;
+}
+.hotel-signal:has(.hotel-suggestion) .hotel-signal-copy {
+  width: 100%;
+}
+.hotel-suggestion .ag-button:hover {
+  color: var(--primary);
+}
 .hotel-signal .demo-signal-canvas {
   margin-left: auto;
   width: 115px;

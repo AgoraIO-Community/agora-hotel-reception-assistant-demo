@@ -49,6 +49,7 @@ import {
 } from '@/lib/inspection';
 import { QuickstartTranscriptPanel } from './QuickstartTranscriptPanel';
 import type { ConversationComponentProps } from '@/types/conversation';
+import { useHotelSuggestions } from './HotelSuggestionPrompt';
 
 // Cap the displayed issues list to avoid overwhelming the UI during a cascade of errors.
 const MAX_CONNECTION_ISSUES = 6;
@@ -108,6 +109,7 @@ export default function ConversationComponent({
   onActivityChange,
   onInspectionChange,
 }: ConversationComponentProps) {
+  const { update: updateSuggestions } = useHotelSuggestions();
   const client = useRTCClient();
   const remoteUsers = useRemoteUsers();
   const [isEnabled, setIsEnabled] = useState(true);
@@ -492,6 +494,20 @@ export default function ConversationComponent({
     // The live partial turn renders separately from the completed history list.
     return getCurrentInProgressMessage(transcript);
   }, [transcript]);
+
+  const latestAgentText = useMemo(
+    () =>
+      messageList.findLast((message) => String(message.uid) === agentUID)?.text,
+    [messageList, agentUID],
+  );
+  useEffect(() => {
+    updateSuggestions({
+      latestAgentText,
+      guestSpeaking:
+        currentInProgressMessage != null &&
+        String(currentInProgressMessage.uid) !== agentUID,
+    });
+  }, [latestAgentText, currentInProgressMessage, agentUID, updateSuggestions]);
 
   // Publish local mic once the track exists; usePublish waits for RTC connection.
   usePublish([localMicrophoneTrack]);

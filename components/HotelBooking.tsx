@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 import { StayPicker, stayDates } from './StayPicker';
+import { useHotelSuggestions } from './HotelSuggestionPrompt';
 
 const zone = 'America/New_York';
 const pendingKey = 'hotel.pending-confirmation.v1';
@@ -149,6 +150,7 @@ export function HotelBooking({
   voiceActive: boolean;
   onLabelChange: (label: string) => void;
 }) {
+  const { update: updateSuggestions } = useHotelSuggestions();
   const [form, setForm] = useState(initialStay);
   const [desk, setDesk] = useState<Desk>();
   const [reply, setReply] = useState<HotelResult>();
@@ -164,6 +166,14 @@ export function HotelBooking({
   const quote = desk?.quote;
   const receipt = desk?.reference;
   const label = receipt ? 'Receipt' : quote ? 'Quote' : 'Rooms';
+  useEffect(() => {
+    updateSuggestions({
+      stay: form,
+      desk,
+      replyStatus: reply?.status,
+      lookupOpen,
+    });
+  }, [form, desk, reply?.status, lookupOpen, updateSuggestions]);
   useEffect(() => {
     onLabelChange(label);
   }, [label, onLabelChange]);

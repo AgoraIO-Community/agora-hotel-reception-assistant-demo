@@ -26,7 +26,7 @@
     "verify:conversation": "node --import tsx scripts/verify-conversation-only.ts",
     "npm:build": "node scripts/npm/build.mjs",
     "npm:test": "node scripts/npm/test.mjs",
-    "verify:hotel": "node --import tsx scripts/verify-hotel.ts && node --import tsx scripts/verify-hotel-workflow.ts"
+    "verify:hotel": "node --import tsx scripts/verify-hotel-suggestions.ts && node --import tsx scripts/verify-hotel.ts && node --import tsx scripts/verify-hotel-workflow.ts"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
