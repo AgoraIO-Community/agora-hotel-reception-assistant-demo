@@ -9,10 +9,58 @@ import { NextRequest } from 'next/server';
 import { setupHotelDatabase } from '../lib/hotel/database';
 import { guest, cookieName, ticket, agentGuest } from '../lib/hotel/access';
 import { hotelAction, type HotelInput } from '../lib/hotel/service';
+import { hotelCalendar, resolveHotelDate } from '../lib/hotel/calendar';
 import { getDemoDates } from '../lib/prompt-context';
 import { mock } from 'node:test';
 
 import { verifyHotelBasics } from './verify-hotel-basics';
+
+async function verifyDateInputs() {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-24T15:00:00Z') });
+  try {
+    const calendar = hotelCalendar(new Date());
+    const spokenDate = resolveHotelDate('December twenty fifth twenty twenty six', calendar);
+    assert.equal('day' in spokenDate ? spokenDate.day.iso : undefined, '2026-12-25');
+
+    const outsideWindow = resolveHotelDate('July first twenty twenty seven', calendar);
+    assert.match(
+      'clarification' in outsideWindow ? outsideWindow.clarification : '',
+      /outside the rolling 28-day booking window/i,
+    );
+
+    const wrongWeekday = resolveHotelDate('Friday, July first twenty twenty seven', calendar);
+    assert.match(
+      'clarification' in wrongWeekday ? wrongWeekday.clarification : '',
+      /Thursday/i,
+    );
+    assert.match(
+      'clarification' in wrongWeekday ? wrongWeekday.clarification : '',
+      /outside the rolling 28-day booking window/i,
+    );
+
+    const resolved = await hotelAction(
+      'date-inputs',
+      { action: 'resolve_stay_date', expression: 'December twenty fifth twenty twenty six' },
+      async () => {
+        throw new Error('Date resolution must not open the inventory database.');
+      },
+    );
+    assert.equal(resolved.status, 'date_resolved');
+    assert.equal(resolved.date, '2026-12-25');
+
+    const unavailable = await hotelAction(
+      'date-inputs',
+      { action: 'find_rooms', checkIn: 'July first twenty twenty seven', checkOut: '2 nights', party: '2', preference: 'Any room' },
+      async () => {
+        throw new Error('A date outside the booking window must stop before inventory access.');
+      },
+    );
+    assert.equal(unavailable.status, 'invalid');
+    assert.match(unavailable.summary, /outside the rolling 28-day booking window/i);
+  } finally {
+    mock.timers.reset();
+  }
+}
 
 async function verifyPendingRevision() {
   const db = createClient({url:':memory:'});
@@ -69,6 +117,7 @@ async function verifyPendingRevision() {
 }
 
 async function main() {
+  await verifyDateInputs();
   await verifyHotelBasics();
   await verifyPendingRevision();
   const directory = mkdtempSync(path.join(tmpdir(), 'hotel-reception-'));

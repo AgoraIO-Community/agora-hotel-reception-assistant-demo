@@ -46,12 +46,12 @@ export function getScenarioTools(delivery?: {
   return [
     tool(
       'resolve_stay_date',
-      'Required before suggesting a date for a bare weekday, including a weekday with a length of stay. Copy the original date phrase. Ask the returned clarification verbatim and wait for a selection. For a first/second choice, use the corresponding ISO date from choices.',
+      'Required before suggesting a date for a bare weekday, including a weekday with a length of stay. Copy the original date phrase. Ask the returned clarification verbatim and wait for a selection. If the result says the date is outside the rolling booking window, ask for a different date inside that window and do not repeat the same date. For a first/second choice, use the corresponding ISO date from choices.',
       { expression: text('Copy the date phrase the guest actually said, including both weekday and date if supplied. Examples: Saturday, next Monday, Monday December 11, 2026-12-14.') },
     ),
     tool(
       'find_rooms',
-      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers. Only sold_out establishes a sellout. On an error or missing result, say you could not check availability.',
+      'Search every occupied Sandbox night. Use the requested room name as the preference when given. Use revise_stay for changes to an open quote. Returns up to two eligible offers. Only sold_out establishes a sellout. If the result says a date is outside the rolling booking window, explain that reason and ask for a different date. Do not repeat the same date confirmation. On an error or missing result, say you could not check availability.',
       {
         checkIn: text('Guest’s check-in date phrase. Preserve their weekday and any explicit date together.'),
         checkOut: text('Exclusive checkout: copy the stated date, weekday, or length such as "2 nights". Use a date from context if the guest confirmed the week. Otherwise ask which occurrence the guest means. Never calculate checkout yourself.'),
