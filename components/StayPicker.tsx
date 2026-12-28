@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { observeRecipeDialog } from '@/lib/recipe-embed';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 import { CalendarDays, Users, ChevronDown } from 'lucide-react';
 import { preferences, stayNights, type Stay } from '@/lib/hotel/model';
@@ -54,7 +53,7 @@ export function StayPicker({
           {count} {count === 1 ? 'guest' : 'guests'} <ChevronDown />
         </Button>
       </DialogTrigger>
-      <DialogContent ref={observeRecipeDialog} className="hotel-dialog">
+      <DialogContent className="hotel-dialog">
         <DialogTitle>Edit your stay</DialogTitle>
         <DialogDescription>Choose 1–14 nights in Boston local time.</DialogDescription>
         <form
