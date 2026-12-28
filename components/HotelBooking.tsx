@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from './ui/button';
+import { observeRecipeDialog } from '@/lib/recipe-embed';
 import { hotelRequest } from '@/lib/hotel/browser';
 import { money, rooms, terms, type Desk, type HotelResult, type Stay } from '@/lib/hotel/model';
 import { getDemoDates } from '@/lib/prompt-context';
@@ -325,7 +326,7 @@ export function HotelBooking({
                   Find a reservation
                 </Button>
               </DialogTrigger>
-              <DialogContent className="hotel-dialog">
+              <DialogContent ref={observeRecipeDialog} className="hotel-dialog">
                 <DialogTitle>Find a reservation</DialogTitle>
                 <DialogDescription>
                   Use a Sandbox reference saved in this browser.
